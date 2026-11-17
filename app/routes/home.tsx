@@ -5,6 +5,7 @@ import { useBodyClass } from "../lib/useBodyClass";
 import { OG_IMAGE_META, SITE_NAME, SITE_ORIGIN, TAB_META, TABS } from "../lib/constants";
 import { staticContentHeaders } from "../lib/cache.server";
 import { getCellFieldMap } from "../lib/resources.server";
+import { getGridRequests } from "../lib/grid-requests.server";
 
 export const headers = staticContentHeaders;
 
@@ -30,12 +31,14 @@ export function meta(_: Route.MetaArgs) {
   ];
 }
 
-export function loader(_: Route.LoaderArgs) {
+export async function loader(_: Route.LoaderArgs) {
   if (!homeLoaderCache) {
     // cellFields drives the research-fields row and the ?field= highlight.
     homeLoaderCache = { cells: loadGridCells(), cellFields: getCellFieldMap() };
   }
-  return homeLoaderCache;
+  // Tracker requests are live (not cached in-module); the route's
+  // s-maxage=300 lets the CDN absorb repeat hits.
+  return { ...homeLoaderCache, cellRequests: await getGridRequests() };
 }
 
 export default function Home({ loaderData }: Route.ComponentProps) {
@@ -43,7 +46,12 @@ export default function Home({ loaderData }: Route.ComponentProps) {
   return (
     <>
       <div id="grid-view">
-        <Grid tabId="agi" cells={loaderData.cells} cellFields={loaderData.cellFields} />
+        <Grid
+          tabId="agi"
+          cells={loaderData.cells}
+          cellFields={loaderData.cellFields}
+          cellRequests={loaderData.cellRequests}
+        />
       </div>
     </>
   );

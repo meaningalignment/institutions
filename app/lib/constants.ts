@@ -22,6 +22,19 @@ export interface GridCell {
   hasTheory: boolean;
 }
 
+// EXPLORATORY: one tracker request as the AGI grid shows it in a cell.
+// Stage values mirror requests.ts STAGES (kept as a string here so this
+// module stays free of the tracker's imports).
+export interface GridRequest {
+  id: number;
+  name: string;
+  stage: "wanted" | "designing" | "designed" | "tested" | "inuse";
+  priority: number | null;
+  lenses: string[];
+  cellCount: number;
+  sites: number;
+}
+
 export interface MethodTag {
   name: string;
   bold?: boolean | string[];

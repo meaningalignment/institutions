@@ -8,6 +8,7 @@ import {
   READY_STATUSES,
   SHOW_COMMUNITY_LINKS,
   type GridCell,
+  type GridRequest,
   type HumanInstitution,
   type HumanInstitutionCell,
   type HumanInstitutionsData,
@@ -22,6 +23,40 @@ interface GridProps {
   // AGI grid only: cell key → the research fields it draws on most. Drives
   // the ?field= highlight and the final research-fields row.
   cellFields?: Record<string, string[]>;
+  // EXPLORATORY: AGI grid only. Cell key → its tracker requests (null when the
+  // tracker couldn't be read). Drives the "Requests" view.
+  cellRequests?: Record<string, GridRequest[]> | null;
+}
+
+// How many request names a cell lists before "+N more".
+const REQUESTS_PER_CELL = 3;
+
+const STAGE_TITLE: Record<GridRequest["stage"], string> = {
+  wanted: "Design wanted",
+  designing: "In design",
+  designed: "Designed",
+  tested: "Tested",
+  inuse: "In use",
+};
+
+function CellRequestList({ requests }: { requests: GridRequest[] }) {
+  const shown = requests.slice(0, REQUESTS_PER_CELL);
+  const more = requests.length - shown.length;
+  return (
+    <ul className="grid-req-list">
+      {shown.map((r) => (
+        <li key={r.id} className="grid-req" data-lenses={r.lenses.join(" ") || undefined}>
+          <i
+            className={`req-stage-dot req-strip-${r.stage}`}
+            title={STAGE_TITLE[r.stage]}
+            aria-label={STAGE_TITLE[r.stage]}
+          />
+          <span className="grid-req-name">{r.name}</span>
+        </li>
+      ))}
+      {more > 0 && <li className="grid-req-more">+{more} more</li>}
+    </ul>
+  );
 }
 
 const FIELDS_PER_COLUMN = 3;
@@ -128,7 +163,7 @@ function HumanTimeline({
   );
 }
 
-export function Grid({ tabId, cells, humanInstitutions, cellFields = {} }: GridProps) {
+export function Grid({ tabId, cells, humanInstitutions, cellFields = {}, cellRequests }: GridProps) {
   const [searchParams, setSearchParams] = useSearchParams();
   const focusedRow = searchParams.get("row");
   const showFields = tabId === "agi" && Object.keys(cellFields).length > 0;
@@ -151,6 +186,19 @@ export function Grid({ tabId, cells, humanInstitutions, cellFields = {} }: GridP
         const next = new URLSearchParams(prev);
         if (on) next.set("history", "true");
         else next.delete("history");
+        return next;
+      },
+      { replace: true, preventScrollReset: true }
+    );
+  // EXPLORATORY: the AGI grid shows tracker requests by default when it has
+  // them; ?view=topics shows the cell titles from data/cells/*.md instead.
+  const requestsView = tabId === "agi" && !!cellRequests && searchParams.get("view") !== "topics";
+  const setRequestsView = (on: boolean) =>
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (on) next.delete("view");
+        else next.set("view", "topics");
         return next;
       },
       { replace: true, preventScrollReset: true }
@@ -202,6 +250,16 @@ export function Grid({ tabId, cells, humanInstitutions, cellFields = {} }: GridP
               AGI institutions
             </Link>
           </nav>
+          {tabId === "agi" && cellRequests && (
+            <nav className="grid-view-switch grid-source-switch" aria-label="Cell contents">
+              <button type="button" className={requestsView ? "active" : undefined} aria-pressed={requestsView} onClick={() => setRequestsView(true)}>
+                Requests
+              </button>
+              <button type="button" className={!requestsView ? "active" : undefined} aria-pressed={!requestsView} onClick={() => setRequestsView(false)}>
+                Topics
+              </button>
+            </nav>
+          )}
           {tabId === "human" && humanInstitutions && (
             <button
               type="button"
@@ -286,6 +344,34 @@ export function Grid({ tabId, cells, humanInstitutions, cellFields = {} }: GridP
                           label: cell.visions?.[v.id] as string,
                         }))
                       : [];
+
+                  const requests = requestsView ? cellRequests?.[key] ?? [] : [];
+                  if (requestsView) {
+                    if (!requests.length) {
+                      return (
+                        <td key={col.id} className={`grid-req-empty${highlightField ? " field-dim" : ""}`}>
+                          <Link className="cell-link" to={cellHref(row.id, col.id)}>
+                            <div className="cell-content">
+                              {summary && <span className="grid-req-topic">{summary}</span>}
+                              <span className="grid-req-none">No requests yet</span>
+                            </div>
+                          </Link>
+                        </td>
+                      );
+                    }
+                    const reqClasses = ["clickable", "grid-req-cell"];
+                    const m = fieldClass(key);
+                    if (m) reqClasses.push(m);
+                    return (
+                      <td key={col.id} className={reqClasses.join(" ")}>
+                        <Link className="cell-link" to={cellHref(row.id, col.id)}>
+                          <div className="cell-content">
+                            <CellRequestList requests={requests} />
+                          </div>
+                        </Link>
+                      </td>
+                    );
+                  }
 
                   const outsideTimeline =
                     tabId === "human" && historyMode && !hideOnTab && humanRecords.length === 0;

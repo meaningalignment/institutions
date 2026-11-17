@@ -2645,3 +2645,19 @@ button.req-stage-mark:focus-visible { outline: 2px solid var(--accent); outline-
 .req-dot:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .req-dots-num { margin-left: 6px; min-width: 1ch; color: var(--muted); font-variant-numeric: tabular-nums; }
 @media print { .req-review-open, .req-review { display: none !important; } }
+
+/* ── EXPLORATORY: AGI grid built from tracker requests ───────────── */
+.grid-source-switch button {
+  padding: 6px 10px; border: 0; background: none; cursor: pointer;
+  color: var(--muted); font: 500 11.5px/1.2 inherit; white-space: nowrap;
+}
+.grid-source-switch button + button { border-left: 1px solid var(--line-strong); }
+.grid-source-switch button:hover { color: var(--ink); background: var(--wash); }
+.grid-source-switch button.active { color: var(--ink); background: var(--sidebar-active); }
+.grid-req-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; text-align: left; }
+.grid-req { display: flex; gap: 6px; align-items: baseline; font-size: 11.5px; line-height: 1.3; }
+.grid-req .req-stage-dot { position: relative; top: -1px; }
+.grid-req-more { font-size: 10.5px; color: var(--faint); padding-left: 14px; }
+td.grid-req-empty .cell-content { display: flex; flex-direction: column; gap: 4px; }
+.grid-req-topic { font-size: 11px; color: var(--faint); font-style: italic; }
+.grid-req-none { font-size: 10.5px; color: var(--faint); }

@@ -1,6 +1,8 @@
 // Shared constants and small helpers, ported from the legacy build.cjs / app.js.
 // Pure and isomorphic (no fs, no marked) — safe to import from any module.
 
+import type { Stage } from "./requests";
+
 export interface Frontmatter {
   [key: string]: any;
 }
@@ -23,12 +25,11 @@ export interface GridCell {
 }
 
 // EXPLORATORY: one tracker request as the AGI grid shows it in a cell.
-// Stage values mirror requests.ts STAGES (kept as a string here so this
-// module stays free of the tracker's imports).
+// priority is requests.ts priority(): neglect × urgency × recognition.
 export interface GridRequest {
   id: number;
   name: string;
-  stage: "wanted" | "designing" | "designed" | "tested" | "inuse";
+  stage: Stage;
   priority: number | null;
   lenses: string[];
   cellCount: number;

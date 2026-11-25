@@ -6,7 +6,8 @@ import { getRequests } from "./requests.server";
 import { priority, requestStage } from "./requests";
 import type { GridRequest } from "./constants";
 
-// Cell key ("{row}-{col}") → its requests, most neglected × urgent first.
+// Cell key ("{row}-{col}") → its requests, ordered as routes/tracker-cell.ts
+// orders them: highest priority (neglect × urgency × recognition) first.
 // Null when the database can't be reached, so the grid falls back to topics.
 export async function getGridRequests(): Promise<Record<string, GridRequest[]> | null> {
   let all;

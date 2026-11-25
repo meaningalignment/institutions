@@ -15,6 +15,7 @@ import {
   type TabId,
 } from "../lib/constants";
 import { RESOURCE_FIELDS } from "../lib/research-fields";
+import { STAGE_LABEL } from "../lib/requests";
 
 interface GridProps {
   tabId: TabId;
@@ -31,14 +32,6 @@ interface GridProps {
 // How many request names a cell lists before "+N more".
 const REQUESTS_PER_CELL = 3;
 
-const STAGE_TITLE: Record<GridRequest["stage"], string> = {
-  wanted: "Design wanted",
-  designing: "In design",
-  designed: "Designed",
-  tested: "Tested",
-  inuse: "In use",
-};
-
 function CellRequestList({ requests }: { requests: GridRequest[] }) {
   const shown = requests.slice(0, REQUESTS_PER_CELL);
   const more = requests.length - shown.length;
@@ -48,8 +41,8 @@ function CellRequestList({ requests }: { requests: GridRequest[] }) {
         <li key={r.id} className="grid-req" data-lenses={r.lenses.join(" ") || undefined}>
           <i
             className={`req-stage-dot req-strip-${r.stage}`}
-            title={STAGE_TITLE[r.stage]}
-            aria-label={STAGE_TITLE[r.stage]}
+            title={STAGE_LABEL[r.stage]}
+            aria-label={STAGE_LABEL[r.stage]}
           />
           <span className="grid-req-name">{r.name}</span>
         </li>

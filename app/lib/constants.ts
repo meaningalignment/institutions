@@ -38,7 +38,7 @@ export interface GridRequest {
   sites: number;
   /** Grid-wide number, in reading order of home cells (row by row). */
   num: number;
-  /** True in the request's home cell (first row × first col), where its name shows. */
+  /** True in the request's home cell (picked to spread names out), where its name shows. */
   home: boolean;
 }
 

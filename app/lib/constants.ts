@@ -163,7 +163,7 @@ export const COLS: AxisItem[] = [
   { id: "preferences", name: "Preferences", desc: "aggregated wants" },
   { id: "rights", name: "Rights", desc: "formal entitlements & adjudication" },
   { id: "incentives", name: "Incentives", desc: "structured payoffs" },
-  { id: "expertise", name: "Knowledge", desc: "credentialed epistemic authority" },
+  { id: "expertise", name: "Knowledge", desc: "trusted information & expertise" },
   { id: "norms", name: "Norms", desc: "behavioral expectations" },
   { id: "thick-commitments", name: "Thick Commitments", desc: "articulated shared understanding" },
 ];

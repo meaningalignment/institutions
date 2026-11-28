@@ -22,7 +22,7 @@ const MOST_NEEDED_AT: Record<number, string> = {
   38: "community-norms", // Discipline for agents' deployers
   45: "national-thick-commitments", // Public values maps for policy
   48: "global-thick-commitments", // Purpose review tribunal
-  56: "global-thick-commitments", // Public authority over AI constitutions
+  56: "global-rights", // Public authority over AI constitutions
   68: "dyadic-incentives", // Agent identity and performance bonds
   69: "national-rights", // Liability for agents acting together
   70: "national-expertise", // Licensed private auditors for agents

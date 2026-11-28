@@ -29,20 +29,36 @@ interface GridProps {
 }
 
 
-// A cell's requests run together as one line of short names, separated by
-// semicolons (like the Human grid's institutions), most neglected × urgent
-// first. The full title shows on hover.
+// A cell's requests run together, separated by semicolons (like the Human
+// grid's institutions). Each request has one grid-wide number. Its home cell
+// shows "(n) Short name"; the other cells it belongs to show a faint "(n)"
+// with the name on hover, so a name appears only once on the grid.
 function CellRequestList({ requests }: { requests: GridRequest[] }) {
+  const own = requests.filter((r) => r.home);
+  const refs = requests.filter((r) => !r.home);
   return (
     <span className="cell-required-label grid-req-line">
-      {requests.map((r, i) => (
+      {own.map((r, i) => (
         <Fragment key={r.id}>
           {i > 0 && "; "}
           <span className="grid-req-name" title={r.name}>
-            {r.shortName || r.name}
+            <span className="grid-req-num">({r.num})</span> {r.shortName || r.name}
           </span>
         </Fragment>
       ))}
+      {refs.length > 0 && (
+        <span className="grid-req-refs">
+          {own.length > 0 && " "}
+          {refs.map((r, i) => (
+            <Fragment key={r.id}>
+              {i > 0 && " "}
+              <span className="grid-req-num" title={`${r.shortName || r.name} (see its home cell)`}>
+                ({r.num})
+              </span>
+            </Fragment>
+          ))}
+        </span>
+      )}
     </span>
   );
 }

@@ -36,6 +36,10 @@ export interface GridRequest {
   lenses: string[];
   cellCount: number;
   sites: number;
+  /** Grid-wide number, in reading order of home cells (row by row). */
+  num: number;
+  /** True in the request's home cell (first row × first col), where its name shows. */
+  home: boolean;
 }
 
 export interface MethodTag {

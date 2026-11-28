@@ -38,7 +38,8 @@ export async function loader(_: Route.LoaderArgs) {
   }
   // Tracker requests are live (not cached in-module); the route's
   // s-maxage=300 lets the CDN absorb repeat hits.
-  return { ...homeLoaderCache, cellRequests: await getGridRequests() };
+  const tracker = await getGridRequests();
+  return { ...homeLoaderCache, cellRequests: tracker?.cells ?? null, requestDetails: tracker?.details ?? null };
 }
 
 export default function Home({ loaderData }: Route.ComponentProps) {
@@ -51,6 +52,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
           cells={loaderData.cells}
           cellFields={loaderData.cellFields}
           cellRequests={loaderData.cellRequests}
+          requestDetails={loaderData.requestDetails}
         />
       </div>
     </>

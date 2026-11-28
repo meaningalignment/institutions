@@ -15,6 +15,8 @@ import {
   type TabId,
 } from "../lib/constants";
 import { RESOURCE_FIELDS } from "../lib/research-fields";
+import type { GridRequestDetail } from "../lib/grid-requests.server";
+import { GridRequestModal, gridRequestModalId } from "./GridRequestModal";
 
 interface GridProps {
   tabId: TabId;
@@ -26,28 +28,26 @@ interface GridProps {
   // EXPLORATORY: AGI grid only. Cell key → its tracker requests (null when the
   // tracker couldn't be read). Drives the "Requests" view.
   cellRequests?: Record<string, GridRequest[]> | null;
+  // EXPLORATORY: each request's modal content, by id.
+  requestDetails?: Record<number, GridRequestDetail> | null;
 }
 
-
-// A cell's requests run together, separated by semicolons (like the Human
-// grid's institutions), numbered ①, ②, … within the cell. A request that
-// spans several cells is named only in its home cell; its other cells count
-// it in a faint "+N" whose tooltip lists the names.
-// ① ② ③ … (Unicode circled digits, U+2460–U+2473); "(21)" past twenty.
-const circledNum = (n: number) => (n >= 1 && n <= 20 ? String.fromCharCode(0x245f + n) : `(${n})`);
-
+// A cell's requests run together, separated by bullets (like the Human
+// grid's institutions). A request that spans several cells is named only in
+// its home cell; its other cells count it in a faint "+N" whose tooltip lists
+// the names. A name opens the request's modal.
 function CellRequestList({ requests }: { requests: GridRequest[] }) {
   const own = requests.filter((r) => r.home);
   const others = requests.filter((r) => !r.home);
-  const othersTitle = `Also here: ${others.map((r) => r.shortName || r.name).join("; ")}`;
+  const othersTitle = `Also here: ${others.map((r) => r.shortName || r.name).join(" • ")}`;
   return (
     <span className="cell-required-label grid-req-line">
       {own.map((r, i) => (
         <Fragment key={r.id}>
-          {i > 0 && "; "}
-          <span className="grid-req-name" title={r.name}>
-            <span className="grid-req-num">{circledNum(i + 1)}</span> {r.shortName || r.name}
-          </span>
+          {i > 0 && <span className="grid-req-sep" aria-hidden="true"> • </span>}
+          <button type="button" className="grid-req-name" title={r.name} popoverTarget={gridRequestModalId(r.id)}>
+            {r.shortName || r.name}
+          </button>
         </Fragment>
       ))}
       {others.length > 0 && (
@@ -166,7 +166,7 @@ function HumanTimeline({
   );
 }
 
-export function Grid({ tabId, cells, humanInstitutions, cellFields = {}, cellRequests }: GridProps) {
+export function Grid({ tabId, cells, humanInstitutions, cellFields = {}, cellRequests, requestDetails }: GridProps) {
   const [searchParams, setSearchParams] = useSearchParams();
   const focusedRow = searchParams.get("row");
   const showFields = tabId === "agi" && Object.keys(cellFields).length > 0;
@@ -353,25 +353,21 @@ export function Grid({ tabId, cells, humanInstitutions, cellFields = {}, cellReq
                     if (!requests.length) {
                       return (
                         <td key={col.id} className={`grid-req-empty${highlightField ? " field-dim" : ""}`}>
-                          <Link className="cell-link" to={cellHref(row.id, col.id)}>
-                            <div className="cell-content">
-                              {summary && <span className="grid-req-topic">{summary}</span>}
-                              <span className="grid-req-none">No requests yet</span>
-                            </div>
-                          </Link>
+                          <div className="cell-content">
+                            <span className="grid-req-none">No requests yet</span>
+                          </div>
                         </td>
                       );
                     }
-                    const reqClasses = ["clickable", "grid-req-cell"];
+                    // No link to the cell page: each request name opens its modal instead.
+                    const reqClasses = ["grid-req-cell"];
                     const m = fieldClass(key);
                     if (m) reqClasses.push(m);
                     return (
                       <td key={col.id} className={reqClasses.join(" ")}>
-                        <Link className="cell-link" to={cellHref(row.id, col.id)}>
-                          <div className="cell-content">
-                            <CellRequestList requests={requests} />
-                          </div>
-                        </Link>
+                        <div className="cell-content">
+                          <CellRequestList requests={requests} />
+                        </div>
                       </td>
                     );
                   }
@@ -486,6 +482,9 @@ export function Grid({ tabId, cells, humanInstitutions, cellFields = {}, cellReq
           </tbody>
         </table>
       </div>
+      {requestsView &&
+        requestDetails &&
+        Object.values(requestDetails).map((r) => <GridRequestModal key={r.id} r={r} />)}
       <footer className="grid-page-footer">
         <Link to="/theory-of-change">What is this?</Link>
         {SHOW_COMMUNITY_LINKS && (

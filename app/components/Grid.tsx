@@ -1,4 +1,4 @@
-import { Fragment, useState, type CSSProperties } from "react";
+import { Fragment, useRef, useState, type CSSProperties } from "react";
 import { Link, useSearchParams } from "react-router";
 import {
   ROWS,
@@ -41,6 +41,22 @@ interface GridProps {
 function AlsoHere({ cellKey, others, spaced }: { cellKey: string; others: GridRequest[]; spaced: boolean }) {
   const id = `grid-also-${cellKey}`;
   const label = `${others.length} more ${others.length === 1 ? "request" : "requests"} named in other cells`;
+  // Opens on hover (and on click or Enter, for touch and keyboards). Leaving
+  // the pill gives a moment to move onto the menu before it closes.
+  const closeTimer = useRef<number | undefined>(undefined);
+  const menu = () => document.getElementById(id) as (HTMLElement & { showPopover?: () => void; hidePopover?: () => void }) | null;
+  const open = () => {
+    window.clearTimeout(closeTimer.current);
+    const el = menu();
+    if (el && !el.matches(":popover-open")) el.showPopover?.();
+  };
+  const closeSoon = () => {
+    window.clearTimeout(closeTimer.current);
+    closeTimer.current = window.setTimeout(() => {
+      const el = menu();
+      if (el?.matches(":popover-open")) el.hidePopover?.();
+    }, 250);
+  };
   return (
     <>
       {spaced && " "}
@@ -49,12 +65,20 @@ function AlsoHere({ cellKey, others, spaced }: { cellKey: string; others: GridRe
         className="grid-req-others"
         popoverTarget={id}
         aria-label={label}
-        title={label}
+        onMouseEnter={open}
+        onMouseLeave={closeSoon}
         style={{ anchorName: `--${id}` } as CSSProperties}
       >
         +{others.length}
       </button>
-      <div id={id} popover="auto" className="req-menu grid-also-menu" style={{ positionAnchor: `--${id}` } as CSSProperties}>
+      <div
+        id={id}
+        popover="auto"
+        className="req-menu grid-also-menu"
+        onMouseEnter={open}
+        onMouseLeave={closeSoon}
+        style={{ positionAnchor: `--${id}` } as CSSProperties}
+      >
         <div className="grid-also-head">Also belongs here</div>
         {others.map((r) => (
           <button
@@ -63,7 +87,7 @@ function AlsoHere({ cellKey, others, spaced }: { cellKey: string; others: GridRe
             className="grid-also-item"
             title={r.name}
             onClick={() => {
-              document.getElementById(id)?.hidePopover?.();
+              menu()?.hidePopover?.();
               openRequest(r.id);
             }}
           >
@@ -83,6 +107,8 @@ function CellRequestList({ cellKey, requests }: { cellKey: string; requests: Gri
   const others = requests.filter((r) => !r.home);
   return (
     <span className="cell-required-label grid-req-line">
+      {/* With several names, bullets also open and close the list: • A • B • */}
+      {own.length > 1 && <span className="grid-req-sep" aria-hidden="true">• </span>}
       {own.map((r, i) => (
         <Fragment key={r.id}>
           {i > 0 && <span className="grid-req-sep" aria-hidden="true"> • </span>}
@@ -104,6 +130,7 @@ function CellRequestList({ cellKey, requests }: { cellKey: string; requests: Gri
           </span>
         </Fragment>
       ))}
+      {own.length > 1 && <span className="grid-req-sep" aria-hidden="true"> •</span>}
       {others.length > 0 && <AlsoHere cellKey={cellKey} others={others} spaced={own.length > 0} />}
     </span>
   );

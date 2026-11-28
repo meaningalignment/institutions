@@ -27,6 +27,7 @@ const MOST_NEEDED_AT: Record<number, string> = {
   69: "national-rights", // Liability for agents acting together
   70: "national-expertise", // Licensed private auditors for agents
   72: "global-expertise", // Watching for agent power clusters
+  74: "dyadic-expertise", // Sharing ideas without losing them
   75: "group-thick-commitments", // Allocating resources by the mission
   79: "national-rights", // Court track with AI drafting
   81: "community-incentives", // Alignment compilers

@@ -61,7 +61,7 @@ export const TAB_META: Record<string, { description: string; canonicalPath: stri
   },
   human: {
     description:
-      "How existing human institutions handle coordination across scales — and how autonomous AI agents break them. Maps protocols, preferences, rights, incentives, expertise, norms, and thick commitments from dyadic to global.",
+      "How existing human institutions handle coordination across scales — and how autonomous AI agents break them. Maps protocols, preferences, rights, incentives, knowledge, norms, and thick commitments from dyadic to global.",
     canonicalPath: "/human/",
     keywords:
       "human institutions, institutional design, AI governance comparison, AGI society, coordination mechanisms, human-AI coordination",
@@ -143,7 +143,7 @@ export const COLS: AxisItem[] = [
   { id: "preferences", name: "Preferences", desc: "aggregated wants" },
   { id: "rights", name: "Rights", desc: "formal entitlements & adjudication" },
   { id: "incentives", name: "Incentives", desc: "structured payoffs" },
-  { id: "expertise", name: "Expertise", desc: "credentialed epistemic authority" },
+  { id: "expertise", name: "Knowledge", desc: "credentialed epistemic authority" },
   { id: "norms", name: "Norms", desc: "behavioral expectations" },
   { id: "thick-commitments", name: "Thick Commitments", desc: "articulated shared understanding" },
 ];

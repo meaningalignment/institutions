@@ -36,13 +36,51 @@ interface GridProps {
 // grid's institutions). A request that spans several cells is named only in
 // its home cell; its other cells count it in a faint "+N" whose tooltip lists
 // the names. A name opens the request's modal.
+// "+N": the requests named in other cells that also belong here. Clicking it
+// opens a small menu under it; each name there opens its modal.
+function AlsoHere({ cellKey, others, spaced }: { cellKey: string; others: GridRequest[]; spaced: boolean }) {
+  const id = `grid-also-${cellKey}`;
+  const label = `${others.length} more ${others.length === 1 ? "request" : "requests"} named in other cells`;
+  return (
+    <>
+      {spaced && " "}
+      <button
+        type="button"
+        className="grid-req-others"
+        popoverTarget={id}
+        aria-label={label}
+        title={label}
+        style={{ anchorName: `--${id}` } as CSSProperties}
+      >
+        +{others.length}
+      </button>
+      <div id={id} popover="auto" className="req-menu grid-also-menu" style={{ positionAnchor: `--${id}` } as CSSProperties}>
+        <div className="grid-also-head">Also belongs here</div>
+        {others.map((r) => (
+          <button
+            key={r.id}
+            type="button"
+            className="grid-also-item"
+            title={r.name}
+            onClick={() => {
+              document.getElementById(id)?.hidePopover?.();
+              openRequest(r.id);
+            }}
+          >
+            {r.shortName || r.name}
+          </button>
+        ))}
+      </div>
+    </>
+  );
+}
+
 const openRequest = (id: number) =>
   (document.getElementById(gridRequestModalId(id)) as (HTMLElement & { showPopover?: () => void }) | null)?.showPopover?.();
 
-function CellRequestList({ requests }: { requests: GridRequest[] }) {
+function CellRequestList({ cellKey, requests }: { cellKey: string; requests: GridRequest[] }) {
   const own = requests.filter((r) => r.home);
   const others = requests.filter((r) => !r.home);
-  const othersTitle = `Also here: ${others.map((r) => r.shortName || r.name).join(" • ")}`;
   return (
     <span className="cell-required-label grid-req-line">
       {own.map((r, i) => (
@@ -66,14 +104,7 @@ function CellRequestList({ requests }: { requests: GridRequest[] }) {
           </span>
         </Fragment>
       ))}
-      {others.length > 0 && (
-        <>
-          {own.length > 0 && " "}
-          <span className="grid-req-others" title={othersTitle} aria-label={othersTitle}>
-            +{others.length}
-          </span>
-        </>
-      )}
+      {others.length > 0 && <AlsoHere cellKey={cellKey} others={others} spaced={own.length > 0} />}
     </span>
   );
 }
@@ -382,7 +413,7 @@ export function Grid({ tabId, cells, humanInstitutions, cellFields = {}, cellReq
                     return (
                       <td key={col.id} className={reqClasses.join(" ")}>
                         <div className="cell-content">
-                          <CellRequestList requests={requests} />
+                          <CellRequestList cellKey={key} requests={requests} />
                         </div>
                       </td>
                     );

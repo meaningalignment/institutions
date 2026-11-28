@@ -6,6 +6,7 @@ import { getSql } from "./db.server";
 import { COLS, ROWS } from "./constants";
 import {
   LINK_KINDS,
+  RELATION_KINDS,
   REQUEST_STATUSES,
   SCORE_KEYS,
   type LinkKind,
@@ -14,17 +15,46 @@ import {
   type RequestSite,
   type RequestLens,
   type RequestStatus,
+  type RelationKind,
+  type RequestRelations,
 } from "./requests";
+
+// Postgres "undefined_table": the relations table before its migration runs.
+function isMissingTable(error: unknown) {
+  return (error as { code?: string } | null)?.code === "42P01" || /does not exist/.test(String((error as Error)?.message));
+}
 
 export async function getRequests(): Promise<InstitutionRequest[]> {
   const sql = getSql();
-  const [requests, sites, links] = (await Promise.all([
+  const [requests, sites, links, relations] = (await Promise.all([
     sql`SELECT id, name, short_name, rows, cols, lenses, description, site_hints, likely, soon, recognition
         FROM institutions_requests ORDER BY position, id`,
     sql`SELECT id, request_id, name, instead, pain, success, status
         FROM institutions_request_sites ORDER BY position, id`,
     sql`SELECT request_id, kind, title, url FROM institutions_request_links ORDER BY position, id`,
-  ])) as [any[], any[], any[]];
+    // Tolerate a database that hasn't run the relations migration yet.
+    (sql`SELECT from_id, to_id, kind FROM institutions_request_relations ORDER BY created_at, from_id, to_id` as Promise<any[]>).catch(
+      (error: unknown) => {
+        if (isMissingTable(error)) return [];
+        throw error;
+      }
+    ),
+  ])) as [any[], any[], any[], any[]];
+  const relationsByRequest = new Map<number, RequestRelations>();
+  const relationsOf = (id: number) => {
+    let rel = relationsByRequest.get(id);
+    if (!rel) relationsByRequest.set(id, (rel = { answers: [], designs: [], buildsOn: [], usedBy: [] }));
+    return rel;
+  };
+  for (const x of relations) {
+    if (x.kind === "answers") {
+      relationsOf(x.from_id).answers.push(x.to_id);
+      relationsOf(x.to_id).designs.push(x.from_id);
+    } else if (x.kind === "builds_on") {
+      relationsOf(x.from_id).buildsOn.push(x.to_id);
+      relationsOf(x.to_id).usedBy.push(x.from_id);
+    }
+  }
   const linksByRequest = new Map<number, RequestLink[]>();
   for (const p of links) {
     const list = linksByRequest.get(p.request_id) ?? [];
@@ -49,6 +79,7 @@ export async function getRequests(): Promise<InstitutionRequest[]> {
     scores: { neglect: r.likely == null ? null : 6 - r.likely, urgency: r.soon, recognition: r.recognition },
     links: linksByRequest.get(r.id) ?? [],
     sites: byRequest.get(r.id) ?? [],
+    relations: relationsByRequest.get(r.id) ?? { answers: [], designs: [], buildsOn: [], usedBy: [] },
   }));
 }
 
@@ -215,6 +246,24 @@ function cleanLinks(raw: unknown): RequestLink[] {
 
 export async function deleteRequest(id: number) {
   await getSql()`DELETE FROM institutions_requests WHERE id = ${id}`;
+}
+
+// "fromId answers toId" (a proposed design for its need) or "fromId builds_on toId".
+export async function addRelation(fromId: number, toId: number, kind: string) {
+  check(RELATION_KINDS.includes(kind as RelationKind), "Unknown kind of link.");
+  check(fromId !== toId, "A request can't link to itself.");
+  await getSql()`
+    INSERT INTO institutions_request_relations (from_id, to_id, kind)
+    VALUES (${fromId}, ${toId}, ${kind})
+    ON CONFLICT DO NOTHING
+  `;
+}
+
+export async function removeRelation(fromId: number, toId: number, kind: string) {
+  await getSql()`
+    DELETE FROM institutions_request_relations
+    WHERE from_id = ${fromId} AND to_id = ${toId} AND kind = ${kind}
+  `;
 }
 
 export async function createSite(requestId: number, name: string): Promise<number> {

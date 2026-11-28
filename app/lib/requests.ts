@@ -37,6 +37,23 @@ export interface InstitutionRequest {
   scores: RequestScores;
   links: RequestLink[];
   sites: RequestSite[];
+  // Links to other requests, as their ids (institutions_request_relations).
+  relations: RequestRelations;
+}
+
+// "A answers B": A is a proposed design for the need B states.
+// "A builds_on B": A relies on B.
+export const RELATION_KINDS = ["answers", "builds_on"] as const;
+export type RelationKind = (typeof RELATION_KINDS)[number];
+export const RELATION_KIND_LABEL: Record<RelationKind, string> = { answers: "Answers", builds_on: "Builds on" };
+
+// Each relation seen from both ends: `answers` / `buildsOn` are this
+// request's outgoing links, `designs` / `usedBy` the reverse ones.
+export interface RequestRelations {
+  answers: number[];
+  designs: number[];
+  buildsOn: number[];
+  usedBy: number[];
 }
 
 // Three 1–5 judgments used for ranking (null = not scored yet).

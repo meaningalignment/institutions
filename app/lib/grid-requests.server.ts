@@ -22,6 +22,7 @@ export async function getGridRequests(): Promise<Record<string, GridRequest[]> |
     const item: GridRequest = {
       id: r.id,
       name: r.name,
+      shortName: r.shortName,
       stage: requestStage(r.links, r.sites),
       priority: priority(r.scores),
       lenses: r.lenses,

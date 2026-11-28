@@ -29,6 +29,8 @@ export interface GridCell {
 export interface GridRequest {
   id: number;
   name: string;
+  /** 3–5 words for the cell; empty when unset (show `name` then). */
+  shortName: string;
   stage: Stage;
   priority: number | null;
   lenses: string[];

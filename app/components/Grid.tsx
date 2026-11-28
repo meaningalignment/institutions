@@ -44,7 +44,9 @@ function CellRequestList({ requests }: { requests: GridRequest[] }) {
             title={STAGE_LABEL[r.stage]}
             aria-label={STAGE_LABEL[r.stage]}
           />
-          <span className="grid-req-name">{r.name}</span>
+          <span className="grid-req-name" title={r.name}>
+            {r.shortName || r.name}
+          </span>
         </li>
       ))}
       {more > 0 && <li className="grid-req-more">+{more} more</li>}

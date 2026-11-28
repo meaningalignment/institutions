@@ -15,7 +15,6 @@ import {
   type TabId,
 } from "../lib/constants";
 import { RESOURCE_FIELDS } from "../lib/research-fields";
-import { STAGE_LABEL } from "../lib/requests";
 
 interface GridProps {
   tabId: TabId;
@@ -29,28 +28,22 @@ interface GridProps {
   cellRequests?: Record<string, GridRequest[]> | null;
 }
 
-// How many request names a cell lists before "+N more".
-const REQUESTS_PER_CELL = 3;
 
+// A cell's requests run together as one line of short names, separated by
+// semicolons (like the Human grid's institutions), most neglected × urgent
+// first. The full title shows on hover.
 function CellRequestList({ requests }: { requests: GridRequest[] }) {
-  const shown = requests.slice(0, REQUESTS_PER_CELL);
-  const more = requests.length - shown.length;
   return (
-    <ul className="grid-req-list">
-      {shown.map((r) => (
-        <li key={r.id} className="grid-req" data-lenses={r.lenses.join(" ") || undefined}>
-          <i
-            className={`req-stage-dot req-strip-${r.stage}`}
-            title={STAGE_LABEL[r.stage]}
-            aria-label={STAGE_LABEL[r.stage]}
-          />
+    <span className="cell-required-label grid-req-line">
+      {requests.map((r, i) => (
+        <Fragment key={r.id}>
+          {i > 0 && "; "}
           <span className="grid-req-name" title={r.name}>
             {r.shortName || r.name}
           </span>
-        </li>
+        </Fragment>
       ))}
-      {more > 0 && <li className="grid-req-more">+{more} more</li>}
-    </ul>
+    </span>
   );
 }
 

@@ -16,7 +16,7 @@ const MOST_NEEDED_AT: Record<number, string> = {
   8: "dyadic-incentives", // Fair bargaining when one side's AI is much smarter
   9: "dyadic-thick-commitments", // Negotiating over values, not positions
   11: "dyadic-thick-commitments", // Trust checks between agents
-  19: "community-rights", // Appeals against an organization's agents
+  19: "group-rights", // Appeals against an organization's agents
   30: "community-incentives", // Combinatorial risk-sharing auctions
   31: "group-thick-commitments", // Associational discovery
   38: "community-norms", // Discipline for agents' deployers

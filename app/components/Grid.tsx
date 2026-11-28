@@ -38,7 +38,16 @@ interface GridProps {
 // the names. A name opens the request's modal.
 // "+N": the requests named in other cells that also belong here. Clicking it
 // opens a small menu under it; each name there opens its modal.
-function AlsoHere({ cellKey, others, spaced }: { cellKey: string; others: GridRequest[]; spaced: boolean }) {
+// Hovering or focusing a name lights every cell its request belongs to.
+type SetHovered = (id: number | null) => void;
+const hoverProps = (id: number, setHovered: SetHovered) => ({
+  onMouseEnter: () => setHovered(id),
+  onMouseLeave: () => setHovered(null),
+  onFocus: () => setHovered(id),
+  onBlur: () => setHovered(null),
+});
+
+function AlsoHere({ cellKey, others, spaced, setHovered }: { cellKey: string; others: GridRequest[]; spaced: boolean; setHovered: SetHovered }) {
   const id = `grid-also-${cellKey}`;
   const label = `${others.length} more ${others.length === 1 ? "request" : "requests"} named in other cells`;
   // Opens on hover (and on click or Enter, for touch and keyboards). Leaving
@@ -86,6 +95,7 @@ function AlsoHere({ cellKey, others, spaced }: { cellKey: string; others: GridRe
             type="button"
             className="grid-also-item"
             title={r.name}
+            {...hoverProps(r.id, setHovered)}
             onClick={() => {
               menu()?.hidePopover?.();
               openRequest(r.id);
@@ -105,7 +115,7 @@ const SEP = "\u2726";
 const openRequest = (id: number) =>
   (document.getElementById(gridRequestModalId(id)) as (HTMLElement & { showPopover?: () => void }) | null)?.showPopover?.();
 
-function CellRequestList({ cellKey, requests }: { cellKey: string; requests: GridRequest[] }) {
+function CellRequestList({ cellKey, requests, setHovered }: { cellKey: string; requests: GridRequest[]; setHovered: SetHovered }) {
   const own = requests.filter((r) => r.home);
   const others = requests.filter((r) => !r.home);
   return (
@@ -121,6 +131,7 @@ function CellRequestList({ cellKey, requests }: { cellKey: string; requests: Gri
             tabIndex={0}
             className="grid-req-name"
             title={r.name}
+            {...hoverProps(r.id, setHovered)}
             onClick={() => openRequest(r.id)}
             onKeyDown={(e) => {
               if (e.key === "Enter" || e.key === " ") {
@@ -134,7 +145,7 @@ function CellRequestList({ cellKey, requests }: { cellKey: string; requests: Gri
         </Fragment>
       ))}
       {own.length > 1 && <span className="grid-req-sep" aria-hidden="true"> {SEP}</span>}
-      {others.length > 0 && <AlsoHere cellKey={cellKey} others={others} spaced={own.length > 0} />}
+      {others.length > 0 && <AlsoHere cellKey={cellKey} others={others} spaced={own.length > 0} setHovered={setHovered} />}
     </span>
   );
 }
@@ -273,6 +284,7 @@ export function Grid({ tabId, cells, humanInstitutions, cellFields = {}, cellReq
   // EXPLORATORY: the AGI grid shows tracker requests. It falls back to the
   // cell titles from data/cells/*.md only when the tracker couldn't be read.
   const requestsView = tabId === "agi" && !!cellRequests;
+  const [hoveredReq, setHoveredReq] = useState<number | null>(null);
   const tab = TABS[tabId];
   // Cells carry the highlighted field along, so their "Back to grid" returns here.
   const cellHref = (row: string, col: string) =>
@@ -420,10 +432,12 @@ export function Grid({ tabId, cells, humanInstitutions, cellFields = {}, cellReq
                     const reqClasses = ["grid-req-cell"];
                     const m = fieldClass(key);
                     if (m) reqClasses.push(m);
+                    const lit = hoveredReq === null ? undefined : requests.find((r) => r.id === hoveredReq);
+                    if (lit) reqClasses.push(lit.home ? "grid-req-lit grid-req-lit-home" : "grid-req-lit");
                     return (
                       <td key={col.id} className={reqClasses.join(" ")}>
                         <div className="cell-content">
-                          <CellRequestList cellKey={key} requests={requests} />
+                          <CellRequestList cellKey={key} requests={requests} setHovered={setHoveredReq} />
                         </div>
                       </td>
                     );

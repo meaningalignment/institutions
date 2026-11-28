@@ -134,7 +134,7 @@ How groups reach decisions they can stand behind, and how AI can support deliber
   - Year: 2021
   - Venue: Journal of Economic Behavior & Organization
   - Type: Peer-reviewed
-  - Cells: group-preferences, community-preferences, national-preferences, group-expertise, community-expertise
+  - Cells: group-preferences, community-preferences, national-preferences
   - Summary: Models when deliberation improves a group's collective judgement, showing the result depends on the decision rule, group size, and the presence of persuadable neutral agents.
 
 ## Foundations

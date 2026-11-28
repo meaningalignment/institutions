@@ -12,18 +12,26 @@ import { COLS, ROWS, colName, rowName, splitCellKey, type GridRequest } from "./
 // tracker as a per-request field.
 const MOST_NEEDED_AT: Record<number, string> = {
   3: "dyadic-rights", // Small claims for agent disputes
-  9: "dyadic-preferences", // Negotiating over values, not positions
+  7: "dyadic-protocols", // Staged ratification for agent-negotiated deals
+  8: "dyadic-incentives", // Fair bargaining when one side's AI is much smarter
+  9: "dyadic-thick-commitments", // Negotiating over values, not positions
   11: "dyadic-thick-commitments", // Trust checks between agents
   19: "community-rights", // Appeals against an organization's agents
+  30: "community-incentives", // Combinatorial risk-sharing auctions
+  31: "group-thick-commitments", // Associational discovery
   38: "community-norms", // Discipline for agents' deployers
-  45: "national-preferences", // Public values maps for policy
+  45: "national-thick-commitments", // Public values maps for policy
+  48: "global-thick-commitments", // Purpose review tribunal
   56: "global-thick-commitments", // Public authority over AI constitutions
+  68: "dyadic-incentives", // Agent identity and performance bonds
   69: "national-rights", // Liability for agents acting together
   70: "national-expertise", // Licensed private auditors for agents
   72: "global-expertise", // Watching for agent power clusters
   75: "group-thick-commitments", // Allocating resources by the mission
   79: "national-rights", // Court track with AI drafting
+  81: "community-incentives", // Alignment compilers
   82: "group-incentives", // Task markets among agents
+  83: "group-expertise", // Reporting channels with an empowered responder
 };
 
 // Everything the grid's request modal shows, once per request.

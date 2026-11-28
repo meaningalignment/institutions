@@ -99,6 +99,9 @@ function AlsoHere({ cellKey, others, spaced }: { cellKey: string; others: GridRe
   );
 }
 
+// The mark between names in a cell (U+2726 black four-pointed star).
+const SEP = "\u2726";
+
 const openRequest = (id: number) =>
   (document.getElementById(gridRequestModalId(id)) as (HTMLElement & { showPopover?: () => void }) | null)?.showPopover?.();
 
@@ -107,11 +110,11 @@ function CellRequestList({ cellKey, requests }: { cellKey: string; requests: Gri
   const others = requests.filter((r) => !r.home);
   return (
     <span className="cell-required-label grid-req-line">
-      {/* With several names, bullets also open and close the list: • A • B • */}
-      {own.length > 1 && <span className="grid-req-sep" aria-hidden="true">• </span>}
+      {/* With several names, separators also open and close the list: ✦ A ✦ B ✦ */}
+      {own.length > 1 && <span className="grid-req-sep" aria-hidden="true">{SEP} </span>}
       {own.map((r, i) => (
         <Fragment key={r.id}>
-          {i > 0 && <span className="grid-req-sep" aria-hidden="true"> • </span>}
+          {i > 0 && <span className="grid-req-sep" aria-hidden="true"> {SEP} </span>}
           {/* A span, not a <button>: buttons can't wrap inline with the text around them. */}
           <span
             role="button"
@@ -130,7 +133,7 @@ function CellRequestList({ cellKey, requests }: { cellKey: string; requests: Gri
           </span>
         </Fragment>
       ))}
-      {own.length > 1 && <span className="grid-req-sep" aria-hidden="true"> •</span>}
+      {own.length > 1 && <span className="grid-req-sep" aria-hidden="true"> {SEP}</span>}
       {others.length > 0 && <AlsoHere cellKey={cellKey} others={others} spaced={own.length > 0} />}
     </span>
   );

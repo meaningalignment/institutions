@@ -19,7 +19,7 @@ import {
 export async function getRequests(): Promise<InstitutionRequest[]> {
   const sql = getSql();
   const [requests, sites, links] = (await Promise.all([
-    sql`SELECT id, name, rows, cols, lenses, description, site_hints, likely, soon, recognition
+    sql`SELECT id, name, short_name, rows, cols, lenses, description, site_hints, likely, soon, recognition
         FROM institutions_requests ORDER BY position, id`,
     sql`SELECT id, request_id, name, instead, pain, success, status
         FROM institutions_request_sites ORDER BY position, id`,
@@ -40,6 +40,7 @@ export async function getRequests(): Promise<InstitutionRequest[]> {
   return requests.map((r) => ({
     id: r.id,
     name: r.name,
+    shortName: r.short_name,
     rows: r.rows,
     cols: r.cols,
     lenses: r.lenses,
@@ -132,6 +133,8 @@ export async function updateRequestField(id: number, field: string, value: strin
   const sql = getSql();
   if (field === "siteHints") {
     await sql`UPDATE institutions_requests SET site_hints = ${value}, updated_at = now() WHERE id = ${id}`;
+  } else if (field === "shortName") {
+    await sql`UPDATE institutions_requests SET short_name = ${value.trim()}, updated_at = now() WHERE id = ${id}`;
   } else {
     throw new Error("Unknown field.");
   }
@@ -146,7 +149,7 @@ function cleanScore(v: unknown): number | null {
 
 // Save a row's draft: validate everything first, then write it together.
 export async function updateRequestFields(id: number, fields: Record<string, unknown>) {
-  const allowed = new Set(["name", "description", "rows", "cols", "lenses", "scores", "links"]);
+  const allowed = new Set(["name", "shortName", "description", "rows", "cols", "lenses", "scores", "links"]);
   for (const k of Object.keys(fields)) check(allowed.has(k), `Unknown field: ${k}.`);
   const sql = getSql();
   const q: any[] = [];
@@ -154,6 +157,9 @@ export async function updateRequestFields(id: number, fields: Record<string, unk
     const name = String(fields.name ?? "").trim();
     check(!!name, "A request needs a name.");
     q.push(sql`UPDATE institutions_requests SET name = ${name} WHERE id = ${id}`);
+  }
+  if ("shortName" in fields) {
+    q.push(sql`UPDATE institutions_requests SET short_name = ${String(fields.shortName ?? "").trim()} WHERE id = ${id}`);
   }
   if ("description" in fields) {
     q.push(sql`UPDATE institutions_requests SET description = ${String(fields.description ?? "").trim()} WHERE id = ${id}`);

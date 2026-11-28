@@ -2527,6 +2527,9 @@ button.req-stage-mark:focus-visible { outline: 2px solid var(--accent); outline-
 .req-modal-close { position: absolute; top: 14px; right: 14px; width: 32px; height: 32px; padding: 0; border-radius: 6px; text-align: center; font-size: 22px; line-height: 32px; }
 .req-modal-close:hover { background: var(--wash); color: var(--ink); }
 .req-modal-title { font: 400 26px/1.2 var(--title-font); color: var(--ink); margin: 0 24px 12px 0; }
+.req-modal-short { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: -4px 0 14px; font-size: 14px; color: var(--muted); }
+.req-modal-short-label { font-size: 10px; text-transform: uppercase; letter-spacing: .04em; color: var(--faint); }
+.req-modal-short-hint { font-size: 12px; color: var(--faint); }
 .req-modal-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; margin: 0 0 20px; }
 .req-modal-desc { margin: 0; font-size: 15px; line-height: 1.6; color: var(--text); }
 .req-modal-section { margin-top: 32px; }

@@ -27,6 +27,8 @@ export interface RequestSite {
 export interface InstitutionRequest {
   id: number;
   name: string;
+  // 3–5 plain words for the grid's cells; empty until an admin sets one.
+  shortName: string;
   rows: string[];
   cols: string[];
   lenses: string[];

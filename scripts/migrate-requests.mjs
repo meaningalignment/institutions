@@ -175,6 +175,10 @@ await sql`
   CHECK (status IN ('interested', 'planned', 'designing', 'piloting', 'inuse'))
 `;
 
+// A short name (3–5 plain words) for each request, shown in the grid's cells
+// where the full title is too long. Empty until an admin sets one.
+await sql`ALTER TABLE institutions_requests ADD COLUMN IF NOT EXISTS short_name text NOT NULL DEFAULT ''`;
+
 const [{ count }] = await sql`SELECT count(*)::int AS count FROM institutions_requests`;
 if (count === 0) {
   const seed = yaml.load(fs.readFileSync(new URL("./requests-seed.yaml", import.meta.url), "utf8"));

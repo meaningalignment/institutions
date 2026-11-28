@@ -2658,9 +2658,8 @@ button.req-stage-mark:focus-visible { outline: 2px solid var(--accent); outline-
 .grid-source-switch button:hover { color: var(--ink); background: var(--wash); }
 .grid-source-switch button.active { color: var(--ink); background: var(--sidebar-active); }
 .grid-req-line { text-align: inherit; }
-.grid-req-num { font-size: 0.85em; color: var(--muted); font-variant-numeric: tabular-nums; }
-.grid-req-refs .grid-req-num { color: var(--faint); }
-.grid-req-refs { white-space: normal; }
+.grid-req-num { color: var(--muted); }
+.grid-req-others { font-size: 0.85em; color: var(--faint); cursor: help; white-space: nowrap; }
 td.grid-req-empty .cell-content { display: flex; flex-direction: column; gap: 4px; }
 .grid-req-topic { font-size: 11px; color: var(--faint); font-style: italic; }
 .grid-req-none { font-size: 10.5px; color: var(--faint); }

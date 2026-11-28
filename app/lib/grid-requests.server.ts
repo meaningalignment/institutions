@@ -9,6 +9,40 @@ import { COLS, ROWS, splitCellKey, type GridRequest } from "./constants";
 // Cell key ("{row}-{col}") → its requests: those whose home cell it is
 // (named), then those homed elsewhere (shown as their number only).
 // Null when the database can't be reached, so the grid falls back to topics.
+// DRAFT, for Joe to review: the cell where each multi-cell request is most
+// needed, by request id. These override the spread-out pick below. If the
+// idea sticks, this belongs in the tracker as a per-request field.
+const MOST_NEEDED_AT: Record<number, string> = {
+  3: "dyadic-rights", // Small claims for agent disputes
+  9: "dyadic-preferences", // Negotiating over values, not positions
+  11: "dyadic-thick-commitments", // Trust checks between agents
+  19: "community-rights", // Appeals against an organization's agents
+  27: "community-thick-commitments", // Written mandates and revision rules
+  30: "community-preferences", // Group buying of shared outcomes
+  31: "community-preferences", // Matching people with shared purposes
+  34: "community-rights", // Property licenses tied to purpose
+  35: "community-incentives", // Rules for shared agent resources
+  38: "community-norms", // Discipline for agents' deployers
+  45: "national-preferences", // Public values maps for policy
+  48: "community-rights", // Tribunal for betrayed purposes
+  53: "community-expertise", // Practitioner bodies that interpret mandates
+  56: "global-thick-commitments", // Public authority over AI constitutions
+  66: "national-incentives", // Sandbox economies for agents
+  67: "global-protocols", // Circuit breakers for agent markets
+  68: "dyadic-protocols", // Agent IDs backed by bonds
+  69: "national-rights", // Liability for agents acting together
+  70: "national-expertise", // Licensed private auditors for agents
+  72: "global-expertise", // Watching for agent power clusters
+  73: "dyadic-preferences", // Switchable perspectives in AI answers
+  74: "dyadic-incentives", // Sharing ideas without losing them
+  75: "community-incentives", // Allocating resources by the mission
+  76: "community-thick-commitments", // Linking individual work to mission
+  79: "national-rights", // Court track with AI drafting
+  81: "community-protocols", // Systemwide alignment of agent incentives
+  82: "group-incentives", // Task markets among agents
+  83: "group-rights", // Whistleblowing channels for agents
+};
+
 export async function getGridRequests(): Promise<Record<string, GridRequest[]> | null> {
   let all;
   try {
@@ -35,8 +69,9 @@ export async function getGridRequests(): Promise<Record<string, GridRequest[]> |
   const named = new Map<string, number>();
   const homeOf = new Map<number, string>();
   for (const r of [...all].sort((a, b) => cellsOf(a).length - cellsOf(b).length || byPriority(a, b))) {
-    let best = "";
-    for (const key of cellsOf(r)) if (!best || (named.get(key) ?? 0) < (named.get(best) ?? 0)) best = key;
+    let best = cellsOf(r).includes(MOST_NEEDED_AT[r.id]) ? MOST_NEEDED_AT[r.id] : "";
+    if (!best)
+      for (const key of cellsOf(r)) if (!best || (named.get(key) ?? 0) < (named.get(best) ?? 0)) best = key;
     homeOf.set(r.id, best);
     named.set(best, (named.get(best) ?? 0) + 1);
   }

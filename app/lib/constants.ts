@@ -36,7 +36,7 @@ export interface GridRequest {
   lenses: string[];
   cellCount: number;
   sites: number;
-  /** Grid-wide number, in reading order of home cells (row by row). */
+  /** Grid-wide number, in reading order of home cells (row by row). Not shown at the moment. */
   num: number;
   /** True in the request's home cell (picked to spread names out), where its name shows. */
   home: boolean;

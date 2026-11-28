@@ -2650,13 +2650,6 @@ button.req-stage-mark:focus-visible { outline: 2px solid var(--accent); outline-
 @media print { .req-review-open, .req-review { display: none !important; } }
 
 /* ── EXPLORATORY: AGI grid built from tracker requests ───────────── */
-.grid-source-switch button {
-  padding: 6px 10px; border: 0; background: none; cursor: pointer;
-  color: var(--muted); font-family: inherit; font-size: 11.5px; font-weight: 500; line-height: 1.2; white-space: nowrap;
-}
-.grid-source-switch button + button { border-left: 1px solid var(--line-strong); }
-.grid-source-switch button:hover { color: var(--ink); background: var(--wash); }
-.grid-source-switch button.active { color: var(--ink); background: var(--sidebar-active); }
 .grid-req-line { text-align: inherit; }
 .grid-req-name {
   cursor: pointer;

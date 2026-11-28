@@ -270,19 +270,9 @@ export function Grid({ tabId, cells, humanInstitutions, cellFields = {}, cellReq
       },
       { replace: true, preventScrollReset: true }
     );
-  // EXPLORATORY: the AGI grid shows tracker requests by default when it has
-  // them; ?view=topics shows the cell titles from data/cells/*.md instead.
-  const requestsView = tabId === "agi" && !!cellRequests && searchParams.get("view") !== "topics";
-  const setRequestsView = (on: boolean) =>
-    setSearchParams(
-      (prev) => {
-        const next = new URLSearchParams(prev);
-        if (on) next.delete("view");
-        else next.set("view", "topics");
-        return next;
-      },
-      { replace: true, preventScrollReset: true }
-    );
+  // EXPLORATORY: the AGI grid shows tracker requests. It falls back to the
+  // cell titles from data/cells/*.md only when the tracker couldn't be read.
+  const requestsView = tabId === "agi" && !!cellRequests;
   const tab = TABS[tabId];
   // Cells carry the highlighted field along, so their "Back to grid" returns here.
   const cellHref = (row: string, col: string) =>
@@ -330,16 +320,6 @@ export function Grid({ tabId, cells, humanInstitutions, cellFields = {}, cellReq
               AGI institutions
             </Link>
           </nav>
-          {tabId === "agi" && cellRequests && (
-            <nav className="grid-view-switch grid-source-switch" aria-label="Cell contents">
-              <button type="button" className={requestsView ? "active" : undefined} aria-pressed={requestsView} onClick={() => setRequestsView(true)}>
-                Requests
-              </button>
-              <button type="button" className={!requestsView ? "active" : undefined} aria-pressed={!requestsView} onClick={() => setRequestsView(false)}>
-                Topics
-              </button>
-            </nav>
-          )}
           {tabId === "human" && humanInstitutions && (
             <button
               type="button"

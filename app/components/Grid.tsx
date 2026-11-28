@@ -36,6 +36,9 @@ interface GridProps {
 // grid's institutions). A request that spans several cells is named only in
 // its home cell; its other cells count it in a faint "+N" whose tooltip lists
 // the names. A name opens the request's modal.
+const openRequest = (id: number) =>
+  (document.getElementById(gridRequestModalId(id)) as (HTMLElement & { showPopover?: () => void }) | null)?.showPopover?.();
+
 function CellRequestList({ requests }: { requests: GridRequest[] }) {
   const own = requests.filter((r) => r.home);
   const others = requests.filter((r) => !r.home);
@@ -45,9 +48,22 @@ function CellRequestList({ requests }: { requests: GridRequest[] }) {
       {own.map((r, i) => (
         <Fragment key={r.id}>
           {i > 0 && <span className="grid-req-sep" aria-hidden="true"> • </span>}
-          <button type="button" className="grid-req-name" title={r.name} popoverTarget={gridRequestModalId(r.id)}>
+          {/* A span, not a <button>: buttons can't wrap inline with the text around them. */}
+          <span
+            role="button"
+            tabIndex={0}
+            className="grid-req-name"
+            title={r.name}
+            onClick={() => openRequest(r.id)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                openRequest(r.id);
+              }
+            }}
+          >
             {r.shortName || r.name}
-          </button>
+          </span>
         </Fragment>
       ))}
       {others.length > 0 && (

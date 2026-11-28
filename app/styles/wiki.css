@@ -2659,7 +2659,7 @@ button.req-stage-mark:focus-visible { outline: 2px solid var(--accent); outline-
 .grid-source-switch button.active { color: var(--ink); background: var(--sidebar-active); }
 .grid-req-line { text-align: inherit; }
 .grid-req-name {
-  all: unset; cursor: pointer; display: inline; color: inherit;
+  cursor: pointer;
   text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 3px;
 }
 .grid-req-name:hover { color: var(--ink); text-decoration-color: var(--line-strong); }

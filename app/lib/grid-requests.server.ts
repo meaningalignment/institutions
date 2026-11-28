@@ -21,7 +21,6 @@ const MOST_NEEDED_AT: Record<number, string> = {
   69: "national-rights", // Liability for agents acting together
   70: "national-expertise", // Licensed private auditors for agents
   72: "global-expertise", // Watching for agent power clusters
-  73: "dyadic-preferences", // Switchable perspectives in AI answers
   79: "national-rights", // Court track with AI drafting
 };
 
@@ -72,14 +71,37 @@ export async function getGridRequests(): Promise<{
     homeOf.set(id, key);
     named.set(key, (named.get(key) ?? 0) + 1);
   };
-  // Clear calls and single-cell requests first, then the rest spread out.
-  const rest: typeof all = [];
+  // 1. Clear calls and single-cell requests are fixed.
+  let rest: typeof all = [];
   for (const r of all) {
     const cells = cellsOf(r);
     if (cells.includes(MOST_NEEDED_AT[r.id])) place(r.id, MOST_NEEDED_AT[r.id]);
     else if (cells.length === 1) place(r.id, cells[0]);
     else rest.push(r);
   }
+  // 2. Name as many still-unnamed cells as possible: a maximum matching
+  //    between those cells and the remaining requests (augmenting paths), so
+  //    one request isn't spent on a cell that another could have covered.
+  const empty = [...new Set(all.flatMap(cellsOf))].filter((k) => !named.get(k)).sort((a, b) => cellOrder(a) - cellOrder(b));
+  const holder = new Map<number, string>(); // request id → the empty cell it names
+  const cellHolder = new Map<string, (typeof all)[number]>();
+  const tryCell = (k: string, seen: Set<number>): boolean => {
+    for (const r of rest.filter((x) => cellsOf(x).includes(k)).sort(byPriority)) {
+      if (seen.has(r.id)) continue;
+      seen.add(r.id);
+      const prev = holder.get(r.id);
+      if (!prev || tryCell(prev, seen)) {
+        holder.set(r.id, k);
+        cellHolder.set(k, r);
+        return true;
+      }
+    }
+    return false;
+  };
+  for (const k of empty) tryCell(k, new Set());
+  for (const [k, r] of cellHolder) if (holder.get(r.id) === k) place(r.id, k);
+  rest = rest.filter((r) => !homeOf.has(r.id));
+  // 3. The rest go wherever has the fewest names.
   for (const r of rest.sort((a, b) => cellsOf(a).length - cellsOf(b).length || byPriority(a, b))) {
     let best = "";
     for (const key of cellsOf(r)) if (!best || (named.get(key) ?? 0) < (named.get(best) ?? 0)) best = key;

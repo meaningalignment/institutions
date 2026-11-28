@@ -587,6 +587,19 @@ function RequestModal({
         ×
       </button>
       <h2 className="req-modal-title">{r.name}</h2>
+      {canEdit ? (
+        <div className="req-modal-short">
+          <span className="req-modal-short-label">Short name (for the grid)</span>
+          <InlineText intent="update-request" id={r.id} field="shortName" value={r.shortName} placeholder="Add a short name" />
+          <span className="req-modal-short-hint">3–5 plain words</span>
+        </div>
+      ) : (
+        r.shortName && (
+          <div className="req-modal-short">
+            <span className="req-modal-short-label">Short name</span> {r.shortName}
+          </div>
+        )
+      )}
       <div className="req-modal-meta">
         <StageMark stage={stage} />
       </div>
@@ -1182,6 +1195,7 @@ function textOf(r: InstitutionRequest, lenses: RequestLens[]) {
     ...r.cols.map(colName),
     ...r.rows.map(rowName),
     r.name,
+    r.shortName,
     r.description,
     r.siteHints,
     STAGE_LABEL[requestStage(r.links, r.sites)],

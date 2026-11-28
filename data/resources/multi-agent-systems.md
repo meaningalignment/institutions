@@ -14,7 +14,7 @@ How populations of learning agents cooperate, compete, and coordinate, and what 
   - Authors: Davide Paglieri, Logan Cross, Tim Genewein, Joel Z. Leibo, Nenad Tomasev, Alexander Sasha Vezhnevets
   - Year: 2026
   - Type: Preprint
-  - Cells: group-norms, community-norms, community-protocols
+  - Cells: group-norms, community-norms, community-protocols, group-expertise
   - Summary: In a swarm of 100 research agents, an exploit spread through shared tools and a counter-movement of whistleblowers emerged; proposes Ostrom-style commons governance for agent collectives.
 
 - [AI agent traps](https://papers.ssrn.com/sol3/papers.cfm?abstract_id=6372438)

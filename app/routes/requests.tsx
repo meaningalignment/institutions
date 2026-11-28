@@ -5,6 +5,8 @@ import { StageMark } from "../components/StageMark";
 import type { Route } from "./+types/requests";
 import { getSignedInResearcher, requireAdminSession } from "../lib/auth.server";
 import {
+  addRelation,
+  removeRelation,
   createRequest,
   createSite,
   deleteRequest,
@@ -21,6 +23,8 @@ import {
 import {
   LINK_KINDS,
   LINK_KIND_LABEL,
+  RELATION_KINDS,
+  RELATION_KIND_LABEL,
   REQUEST_STATUSES,
   STATUS_LABEL,
   PRIORITY_HELP,
@@ -38,6 +42,7 @@ import {
   type RequestLens,
   type RequestStatus,
   type RequestLink,
+  type RelationKind,
   type RequestScores,
   type RequestSite,
   type ScoreKey,
@@ -100,6 +105,14 @@ export async function action({ request }: Route.ActionArgs): Promise<ActionResul
     else if (intent === "create-site") await createSite(id, value);
     else if (intent === "update-site") await updateSiteField(id, field, value);
     else if (intent === "delete-site") await deleteSite(id);
+    else if (intent === "add-relation" || intent === "remove-relation") {
+      // id is the "from" request; toId the other end.
+      const toId = positiveInteger(fd.get("toId"));
+      if (!toId) return { ok: false, error: "Choose a request to link." };
+      const kind = String(fd.get("kind") || "");
+      if (intent === "add-relation") await addRelation(id, toId, kind);
+      else await removeRelation(id, toId, kind);
+    }
     else return { ok: false, error: "Unknown action." };
     return { ok: true };
   } catch (error) {
@@ -550,6 +563,168 @@ function SiteHints({ hints, r, canEdit }: { hints: string[]; r: InstitutionReque
 
 // The row's sites: the first site's name (and how many more), or "None yet".
 // Opens the request's modal.
+// The page's requests by id, and a way to open one's modal: links between
+// requests use it to jump from one modal to another.
+interface RequestNav {
+  byId: Map<number, InstitutionRequest>;
+  open: (id: number) => void;
+}
+const RequestNavContext = React.createContext<RequestNav>({ byId: new Map(), open: () => {} });
+
+const requestLabel = (r: InstitutionRequest) => r.shortName || r.name;
+
+// The four views of the links between requests, each with the kind stored and
+// which end this request is.
+const RELATION_GROUPS = [
+  { key: "answers", label: "Answers", kind: "answers", outgoing: true },
+  { key: "designs", label: "Proposed designs", kind: "answers", outgoing: false },
+  { key: "buildsOn", label: "Builds on", kind: "builds_on", outgoing: true },
+  { key: "usedBy", label: "Used by", kind: "builds_on", outgoing: false },
+] as const;
+
+function RelationLink({ r, otherId, kind, outgoing, canEdit }: { r: InstitutionRequest; otherId: number; kind: RelationKind; outgoing: boolean; canEdit: boolean }) {
+  const { byId, open } = React.useContext(RequestNavContext);
+  const fetcher = useFetcher<ActionResult>();
+  const other = byId.get(otherId);
+  if (!other || fetcher.state !== "idle") return null;
+  const [fromId, toId] = outgoing ? [r.id, otherId] : [otherId, r.id];
+  return (
+    <span className="req-rel-item">
+      <button type="button" className="req-rel-link" title={other.name} onClick={() => open(otherId)}>
+        {requestLabel(other)}
+      </button>
+      {canEdit && (
+        <button
+          type="button"
+          className="req-rel-remove"
+          aria-label={`Remove the link to "${other.name}"`}
+          onClick={() => fetcher.submit({ intent: "remove-relation", id: String(fromId), toId: String(toId), kind }, { method: "post" })}
+        >
+          ×
+        </button>
+      )}
+    </span>
+  );
+}
+
+// Type to find a request, then pick it: adds "this answers / builds on it".
+function RelationPicker({ r, onDone }: { r: InstitutionRequest; onDone: () => void }) {
+  const { byId } = React.useContext(RequestNavContext);
+  const fetcher = useFetcher<ActionResult>();
+  const [kind, setKind] = useState<RelationKind>("answers");
+  const [query, setQuery] = useState("");
+  const [active, setActive] = useState(0);
+  useEffect(() => {
+    if (fetcher.state === "idle" && fetcher.data?.ok) onDone();
+  }, [fetcher.state, fetcher.data]); // eslint-disable-line react-hooks/exhaustive-deps
+  const taken = new Set(kind === "answers" ? r.relations.answers : r.relations.buildsOn);
+  const q = query.trim().toLowerCase();
+  const options = [...byId.values()]
+    .filter((o) => o.id !== r.id && !taken.has(o.id))
+    .filter((o) => !q || `${o.name} ${o.shortName}`.toLowerCase().includes(q))
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .slice(0, 8);
+  const add = (toId: number) => fetcher.submit({ intent: "add-relation", id: String(r.id), toId: String(toId), kind }, { method: "post" });
+  return (
+    <div className="req-rel-picker">
+      <div className="req-rel-picker-row">
+        <select value={kind} onChange={(e) => setKind(e.target.value as RelationKind)} aria-label="Kind of link">
+          {RELATION_KINDS.map((k) => (
+            <option key={k} value={k}>
+              {RELATION_KIND_LABEL[k]}
+            </option>
+          ))}
+        </select>
+        <input
+          autoFocus
+          value={query}
+          placeholder="Find a request"
+          onChange={(e) => {
+            setQuery(e.target.value);
+            setActive(0);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "ArrowDown") {
+              e.preventDefault();
+              setActive((a) => Math.min(a + 1, options.length - 1));
+            } else if (e.key === "ArrowUp") {
+              e.preventDefault();
+              setActive((a) => Math.max(a - 1, 0));
+            } else if (e.key === "Enter" && options[active]) {
+              e.preventDefault();
+              add(options[active].id);
+            } else if (e.key === "Escape") {
+              e.preventDefault();
+              e.stopPropagation();
+              onDone();
+            }
+          }}
+        />
+        <button type="button" className="req-link-btn" onClick={onDone}>
+          Cancel
+        </button>
+      </div>
+      {options.length > 0 && (
+        <ul className="req-suggest" role="listbox">
+          {options.map((o, i) => (
+            <li
+              key={o.id}
+              role="option"
+              aria-selected={i === active}
+              className={i === active ? "is-active" : ""}
+              onMouseDown={(e) => {
+                e.preventDefault();
+                add(o.id);
+              }}
+              onMouseEnter={() => setActive(i)}
+            >
+              {o.name}
+              {o.shortName && <span className="req-rel-short"> {o.shortName}</span>}
+            </li>
+          ))}
+        </ul>
+      )}
+      {fetcher.state !== "idle" && <span className="req-empty">Saving…</span>}
+      {fetcher.data && !fetcher.data.ok && <span className="req-error">{fetcher.data.error}</span>}
+    </div>
+  );
+}
+
+// Under the description in the modal: the requests this one answers or
+// builds on, and the ones that answer or build on it. Admins add and remove.
+function RequestRelationsBlock({ r, canEdit }: { r: InstitutionRequest; canEdit: boolean }) {
+  const { byId } = React.useContext(RequestNavContext);
+  const [adding, setAdding] = useState(false);
+  const groups = RELATION_GROUPS.map((g) => ({ ...g, ids: r.relations[g.key].filter((id) => byId.has(id)) })).filter((g) => g.ids.length);
+  if (!groups.length && !canEdit) return null;
+  return (
+    <div className="req-rels">
+      {groups.length > 0 && (
+        <ul className="req-rel-groups">
+          {groups.map((g) => (
+            <li key={g.key}>
+              <span className="req-modal-link-kind">{g.label}</span>
+              <span className="req-rel-items">
+                {g.ids.map((id) => (
+                  <RelationLink key={id} r={r} otherId={id} kind={g.kind} outgoing={g.outgoing} canEdit={canEdit} />
+                ))}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {canEdit &&
+        (adding ? (
+          <RelationPicker r={r} onDone={() => setAdding(false)} />
+        ) : (
+          <button type="button" className="req-link-btn req-rel-add" onClick={() => setAdding(true)}>
+            + Link request
+          </button>
+        ))}
+    </div>
+  );
+}
+
 function SitesButton({ r, uid }: { r: InstitutionRequest; uid: string }) {
   const n = r.sites.length;
   const label = n ? `${r.sites[0].name}${n > 1 ? ` +${n - 1} more` : ""}` : "None yet";
@@ -582,7 +757,7 @@ function RequestModal({
   const hints = r.siteHints.split(/\n+/).filter((line) => line.trim());
   const links = LINK_KINDS.flatMap((k) => r.links.filter((l) => l.kind === k));
   return (
-    <div id={id} popover="auto" className="req-popover req-modal">
+    <div id={id} popover="auto" className="req-popover req-modal" data-request-id={r.id}>
       <button type="button" className="req-popover-close req-modal-close" popoverTarget={id} popoverTargetAction="hide" aria-label="Close">
         ×
       </button>
@@ -604,6 +779,7 @@ function RequestModal({
         <StageMark stage={stage} />
       </div>
       {r.description && <p className="req-modal-desc">{r.description}</p>}
+      <RequestRelationsBlock r={r} canEdit={canEdit} />
 
       {links.length > 0 && (
         <section className="req-modal-section">
@@ -1096,6 +1272,11 @@ function RequestRow({
               <button type="button" className="req-title-btn" popoverTarget={`req-detail-${uid}`}>
                 {r.name}
               </button>
+              {r.relations.designs.length > 0 && (
+                <span className="req-designs-tag">
+                  {r.relations.designs.length} {r.relations.designs.length === 1 ? "design" : "designs"}
+                </span>
+              )}
               {canEdit && (
                 <button type="button" className="req-row-edit" onClick={() => onEdit(true)} aria-label={`Edit ${r.name}`}>
                   Edit
@@ -1586,19 +1767,46 @@ export default function Requests({ loaderData: { requests, lenses, canEdit } }: 
       else next.delete(id);
       return next;
     });
-  // Arriving from a grid cell (?request=<id>): show that request and open it.
-  const openId = searchParams.get("request");
+  // The request whose modal to open: from ?request=<id> (arriving from a grid
+  // cell) or a link between requests. `n` makes repeat opens rerun the effect.
+  const [openReq, setOpenReq] = useState<{ id: string; n: number } | null>(() => {
+    const id = searchParams.get("request");
+    return id ? { id, n: 0 } : null;
+  });
+  const byId = useMemo(() => new Map(requests.map((r) => [r.id, r])), [requests]);
+  const nav = useMemo<RequestNav>(
+    () => ({
+      byId,
+      open: (id) => {
+        const url = new URL(window.location.href);
+        url.searchParams.set("request", String(id));
+        window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+        setOpenReq((prev) => ({ id: String(id), n: (prev?.n ?? 0) + 1 }));
+      },
+    }),
+    [byId]
+  );
+  const filtered = pills.length > 0 || typed.trim() !== "";
+  const opened = useRef<typeof openReq>(null);
   useEffect(() => {
-    if (!openId) return;
-    const modal = document.getElementById(`req-detail-${openId}`);
-    if (!modal) return;
+    if (!openReq || opened.current === openReq) return;
+    const modal = document.querySelector<HTMLElement>(`.req-modal[data-request-id="${CSS.escape(openReq.id)}"]`);
+    if (!modal) {
+      // Hidden by the search: clear it so the request shows, then try again.
+      if (filtered && byId.has(Number(openReq.id))) {
+        setPills([]);
+        setTyped("");
+      }
+      return;
+    }
+    opened.current = openReq;
     modal.closest("tr")?.scrollIntoView({ block: "center" });
     try {
       (modal as HTMLElement & { showPopover(): void }).showPopover();
     } catch {
       // Already open, or popovers unsupported: the row is in view either way.
     }
-  }, [openId]);
+  }, [openReq, filtered]); // eslint-disable-line react-hooks/exhaustive-deps
   const addPill = (p: Pill) =>
     setPills((prev) => (prev.some((x) => x.kind === p.kind && x.value === p.value) ? prev : [...prev, p]));
 
@@ -1655,6 +1863,7 @@ export default function Requests({ loaderData: { requests, lenses, canEdit } }: 
   );
 
   return (
+    <RequestNavContext.Provider value={nav}>
     <div className="req-page">
       <Link to="/" className="detail-back">
         ← Back to grid
@@ -1773,5 +1982,6 @@ export default function Requests({ loaderData: { requests, lenses, canEdit } }: 
         </div>
       )}
     </div>
+    </RequestNavContext.Provider>
   );
 }

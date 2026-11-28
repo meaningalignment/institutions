@@ -19,7 +19,7 @@ await sql`
     col_id text NOT NULL,
     site_hints text NOT NULL DEFAULT '',
     position integer NOT NULL DEFAULT 0,
-    created_at timestamptz NOT NULL DEFAULT now(),
+    created_at timestamptz DEFAULT now(),
     updated_at timestamptz NOT NULL DEFAULT now()
   )
 `;
@@ -33,7 +33,7 @@ await sql`
     success text NOT NULL DEFAULT '',
     status text NOT NULL DEFAULT 'interested',
     position integer NOT NULL DEFAULT 0,
-    created_at timestamptz NOT NULL DEFAULT now(),
+    created_at timestamptz DEFAULT now(),
     updated_at timestamptz NOT NULL DEFAULT now()
   )
 `;
@@ -178,6 +178,19 @@ await sql`
 // A short name (3–5 plain words) for each request, shown in the grid's cells
 // where the full title is too long. Empty until an admin sets one.
 await sql`ALTER TABLE institutions_requests ADD COLUMN IF NOT EXISTS short_name text NOT NULL DEFAULT ''`;
+
+// Links between requests. "from answers to": from is a proposed design for
+// the need that to states. "from builds_on to": from relies on to.
+await sql`
+  CREATE TABLE IF NOT EXISTS institutions_request_relations (
+    from_id integer NOT NULL REFERENCES institutions_requests(id) ON DELETE CASCADE,
+    to_id integer NOT NULL REFERENCES institutions_requests(id) ON DELETE CASCADE,
+    kind text NOT NULL CHECK (kind IN ('answers', 'builds_on')),
+    created_at timestamptz DEFAULT now(),
+    PRIMARY KEY (from_id, to_id, kind),
+    CHECK (from_id <> to_id)
+  )
+`;
 
 const [{ count }] = await sql`SELECT count(*)::int AS count FROM institutions_requests`;
 if (count === 0) {

@@ -40,8 +40,8 @@ interface GridProps {
 // that request, or, when the cell holds several, opens a small picker of
 // them all (featured first, then home ones, then those that also belong here). Admins can
 // pick which one the cell spells out from there, which also
-// makes the cell that request's home, and see which requests no cell names. Hovering or focusing a name
-// lights every cell its request belongs to.
+// makes the cell that request's home, and see which requests no cell names. Hovering a visible name or
+// a picker row (or focusing a cell's lone name) lights every cell its request belongs to.
 type SetHovered = (id: number | null) => void;
 const hoverProps = (id: number, setHovered: SetHovered) => ({
   onMouseEnter: () => setHovered(id),
@@ -120,10 +120,17 @@ function CellRequestPicker({
         aria-label={label}
         popoverTarget={more ? id : undefined}
         onClick={more || !featured ? undefined : () => choose(featured)}
-        {...(featured ? hoverProps(featured.id, setHovered) : {})}
+        // Keyboard focus lights the featured request only when it is the sole one; with a +N, the
+        // picker rows do the lighting instead.
+        {...(featured && !more ? { onFocus: () => setHovered(featured.id), onBlur: () => setHovered(null) } : {})}
         style={{ anchorName: `--${id}` } as CSSProperties}
       >
-        {featured && <span className="grid-req-name">{featured.shortName || featured.name}</span>}
+        {featured && (
+          // Only the name itself lights its request's cells, never the cell's padding or the +N.
+          <span className="grid-req-name" onMouseEnter={() => setHovered(featured.id)} onMouseLeave={() => setHovered(null)}>
+            {featured.shortName || featured.name}
+          </span>
+        )}
         {more > 0 && <span className={featured ? "grid-req-more" : "grid-req-more grid-req-more-solo"}>+{more}</span>}
       </button>
       {more > 0 && (

@@ -33,9 +33,10 @@ interface GridProps {
   canEdit?: boolean;
 }
 
-// Each cell spells out one request (its "featured" one: an admin's pick, else
-// its first home request, else its first) and counts the rest in a quiet
-// "+N". Clicking anywhere in the cell scrolls the tracker below the grid to
+// Each cell spells out one request homed there (its "featured" one: an
+// admin's pick, else its first home request) and counts the rest in a quiet
+// "+N". A cell with no home request spells out no name, only its count, so
+// no request ever shows in two cells. Clicking anywhere in the cell scrolls the tracker below the grid to
 // that request, or, when the cell holds several, opens a small picker of
 // them all (featured first, then home ones, then those that also belong here). Admins can
 // pick which one the cell spells out from there, which also
@@ -68,17 +69,17 @@ function CellRequestPicker({
   // Show an admin's pick straight away, before the loader reruns.
   const pending = fetcher.formData?.get("requestId");
   const currentId = pending ? Number(pending) : featuredId;
-  const featured = requests.find((r) => r.id === currentId) ?? requests[0];
-  const more = requests.length - 1;
+  const featured = requests.find((r) => r.id === currentId);
+  const more = requests.length - (featured ? 1 : 0);
   const id = `grid-pick-${cellKey}`;
   // One flat list: the featured request, then the cell's home ones, then the rest.
   const ordered = [
-    featured,
+    ...(featured ? [featured] : []),
     ...requests.filter((r) => r !== featured && r.home),
     ...requests.filter((r) => r !== featured && !r.home),
   ];
   // Admins can tick any request to spell it out here, which also makes this cell its home.
-  const showChecks = canEdit && requests.length >= 2;
+  const showChecks = canEdit && (requests.length >= 2 || !featured);
   const choose = (r: GridRequest) => {
     (document.getElementById(id) as PopoverEl | null)?.hidePopover?.();
     setHovered(null);
@@ -92,36 +93,38 @@ function CellRequestPicker({
           className="grid-pick-check"
           aria-label="Show this name in the grid"
           title="Show this name in the grid"
-          checked={r.id === featured.id}
+          checked={r.id === featured?.id}
           onChange={() => {
-            if (r.id !== featured.id) fetcher.submit({ intent: "set-featured", cellKey, requestId: String(r.id) }, { method: "post" });
+            if (r.id !== featured?.id) fetcher.submit({ intent: "set-featured", cellKey, requestId: String(r.id) }, { method: "post" });
           }}
           onClick={(e) => e.stopPropagation()}
         />
       )}
       <button type="button" className="grid-also-item" title={r.name} {...hoverProps(r.id, setHovered)} onClick={() => choose(r)}>
         {r.shortName || r.name}
-        {canEdit && !r.shown && r.id !== featured.id && <span className="grid-pick-unshown"> not shown in grid</span>}
+        {canEdit && !r.shown && r.id !== featured?.id && <span className="grid-pick-unshown"> not shown in grid</span>}
       </button>
     </div>
   );
-  const label = more
-    ? `${featured.shortName || featured.name} and ${more} more ${more === 1 ? "request" : "requests"}: choose one`
-    : undefined;
+  const label = !featured
+    ? `${more} ${more === 1 ? "request" : "requests"} named elsewhere: choose one`
+    : more
+      ? `${featured.shortName || featured.name} and ${more} more ${more === 1 ? "request" : "requests"}: choose one`
+      : undefined;
   return (
     <>
       <button
         type="button"
         className="grid-req-trigger cell-required-label"
-        title={featured.name}
+        title={featured?.name}
         aria-label={label}
         popoverTarget={more ? id : undefined}
-        onClick={more ? undefined : () => choose(featured)}
-        {...hoverProps(featured.id, setHovered)}
+        onClick={more || !featured ? undefined : () => choose(featured)}
+        {...(featured ? hoverProps(featured.id, setHovered) : {})}
         style={{ anchorName: `--${id}` } as CSSProperties}
       >
-        <span className="grid-req-name">{featured.shortName || featured.name}</span>
-        {more > 0 && <span className="grid-req-more">+{more}</span>}
+        {featured && <span className="grid-req-name">{featured.shortName || featured.name}</span>}
+        {more > 0 && <span className={featured ? "grid-req-more" : "grid-req-more grid-req-more-solo"}>+{more}</span>}
       </button>
       {more > 0 && (
         <div id={id} popover="auto" className="req-menu grid-also-menu grid-pick-menu" style={{ positionAnchor: `--${id}` } as CSSProperties}>

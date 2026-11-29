@@ -2661,6 +2661,7 @@ td.grid-req-cell:hover .grid-req-name { text-decoration-color: var(--line-strong
 .grid-req-more { position: absolute; right: 8px; bottom: 6px; font-size: 0.78em; line-height: 1; color: var(--faint); font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; }
 td.grid-req-cell { padding-block: 16px; } /* symmetric, so the corner +N never decentres the name */
 td.grid-req-cell:hover .grid-req-more { color: var(--muted); }
+.grid-req-more.grid-req-more-solo { position: static; font-size: 0.9em; }
 .grid-pick-row { display: flex; align-items: center; gap: 2px; }
 .grid-pick-row .grid-also-item { flex: 1; min-width: 0; }
 .grid-pick-check { flex: none; width: 14px; height: 14px; margin: 0 0 0 6px; cursor: pointer; accent-color: var(--accent); }

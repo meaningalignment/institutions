@@ -150,6 +150,44 @@ export async function getGridRequests(requests?: InstitutionRequest[]): Promise<
     for (const key of cellsOf(r)) if (!best || (named.get(key) ?? 0) < (named.get(best) ?? 0)) best = key;
     place(r.id, best);
   }
+  // Each cell spells out one of its own (home) requests: an admin's pick if
+  // that request still lives there (it wasn't featured somewhere else since),
+  // else its highest-priority home request. A request has exactly one home,
+  // so no request is ever spelled out in two cells.
+  const allCells = [...new Set(all.flatMap(cellsOf))].sort((a, b) => cellOrder(a) - cellOrder(b));
+  const featuredOf = new Map<string, number>();
+  for (const key of allCells) {
+    const homes = all.filter((r) => homeOf.get(r.id) === key).sort(byPriority);
+    if (!homes.length) continue;
+    const pick = overrides.get(key)?.id;
+    featuredOf.set(key, homes.some((r) => r.id === pick) ? pick! : homes[0].id);
+  }
+  // 4. A cell with no home requests borrows one its home cell doesn't spell
+  //    out (so it was shown nowhere): that request moves its home here. A
+  //    maximum matching again, so as many cells as possible get a name;
+  //    candidates with the fewest cells, then highest priority, first.
+  const shownNow = new Set(featuredOf.values());
+  const unshown = all
+    .filter((r) => !shownNow.has(r.id))
+    .sort((a, b) => cellsOf(a).length - cellsOf(b).length || byPriority(a, b));
+  const borrowed = new Map<number, string>(); // request id → the nameless cell it names
+  const borrowTry = (k: string, seen: Set<number>): boolean => {
+    for (const r of unshown) {
+      if (seen.has(r.id) || !cellsOf(r).includes(k)) continue;
+      seen.add(r.id);
+      const prev = borrowed.get(r.id);
+      if (!prev || borrowTry(prev, seen)) {
+        borrowed.set(r.id, k);
+        return true;
+      }
+    }
+    return false;
+  };
+  for (const k of allCells) if (!featuredOf.has(k)) borrowTry(k, new Set());
+  for (const [id, k] of borrowed) {
+    homeOf.set(id, k);
+    featuredOf.set(k, id);
+  }
   // Numbers run in reading order of home cells, highest priority first within a cell.
   const ordered = [...all].sort(
     (a, b) => cellOrder(homeOf.get(a.id)!) - cellOrder(homeOf.get(b.id)!) || byPriority(a, b)
@@ -172,13 +210,15 @@ export async function getGridRequests(requests?: InstitutionRequest[]): Promise<
   });
   // In a cell: its own (home) requests by number, then references from elsewhere by number.
   for (const list of Object.values(cells)) list.sort((a, b) => Number(b.home) - Number(a.home) || a.num - b.num);
-  // Featured: an admin's pick if that request still lives in the cell (it
-  // wasn't featured somewhere else since), else the first home request, else
-  // the first request.
-  const featured: Record<string, number> = {};
-  for (const [key, list] of Object.entries(cells)) {
-    const pick = overrides.get(key)?.id;
-    featured[key] = list.some((r) => r.id === pick && r.home) ? pick! : list[0].id;
+  // Cells left without a home request spell out no name, just a count.
+  const featured: Record<string, number> = Object.fromEntries(featuredOf);
+  if (process.env.NODE_ENV !== "production") {
+    const seenIn = new Map<number, string>();
+    for (const [key, id] of featuredOf) {
+      const other = seenIn.get(id);
+      if (other) console.warn(`grid: request ${id} is shown in two cells (${other}, ${key})`);
+      seenIn.set(id, key);
+    }
   }
   // A request whose name no cell spells out has been squeezed out of the grid.
   const shownIds = new Set(Object.values(featured));

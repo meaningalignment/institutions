@@ -192,6 +192,16 @@ await sql`
   )
 `;
 
+// The AGI grid spells out one request per cell; an admin can pick which.
+// Cells without a row here show their first request.
+await sql`
+  CREATE TABLE IF NOT EXISTS institutions_grid_featured (
+    cell_key text PRIMARY KEY,
+    request_id integer NOT NULL REFERENCES institutions_requests(id) ON DELETE CASCADE,
+    updated_at timestamptz DEFAULT now()
+  )
+`;
+
 const [{ count }] = await sql`SELECT count(*)::int AS count FROM institutions_requests`;
 if (count === 0) {
   const seed = yaml.load(fs.readFileSync(new URL("./requests-seed.yaml", import.meta.url), "utf8"));

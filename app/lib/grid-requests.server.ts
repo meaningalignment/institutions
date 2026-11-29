@@ -2,9 +2,10 @@
 // from the tracker's requests instead of data/cells/*.md titles. A request
 // sits in every cell of its rows × cols, so one request can fill several cells.
 
+import { getSql } from "./db.server";
 import { getRequests } from "./requests.server";
-import { priority, requestStage, type RequestLink, type RequestSite } from "./requests";
-import { COLS, ROWS, colName, rowName, splitCellKey, type GridRequest } from "./constants";
+import { priority, requestStage, type InstitutionRequest } from "./requests";
+import { COLS, ROWS, splitCellKey, type GridRequest } from "./constants";
 
 // Where a request is clearly most needed, by request id (Joe's call, drafted
 // by Claude). These requests are named there. Every other multi-cell request
@@ -36,27 +37,47 @@ const MOST_NEEDED_AT: Record<number, string> = {
 };
 
 // Everything the grid's request modal shows, once per request.
-export interface GridRequestDetail {
-  id: number;
-  name: string;
-  shortName: string;
-  description: string;
-  stage: GridRequest["stage"];
-  links: RequestLink[];
-  sites: RequestSite[];
-  cells: string[]; // "Community × Rights", in grid order
+// Postgres "undefined_table": institutions_grid_featured before its migration runs.
+function isMissingTable(error: unknown) {
+  return (error as { code?: string } | null)?.code === "42P01" || /does not exist/.test(String((error as Error)?.message));
 }
 
-// Cell key ("{row}-{col}") → its requests (those named there first), plus
-// each request's modal details. Null when the database can't be reached, so
-// the grid falls back to topics.
-export async function getGridRequests(): Promise<{
-  cells: Record<string, GridRequest[]>;
-  details: Record<number, GridRequestDetail>;
-} | null> {
-  let all;
+// Admins' picks of which request a cell spells out: cell key → request id.
+async function getFeaturedOverrides(): Promise<Map<string, number>> {
   try {
-    all = await getRequests();
+    const rows = (await getSql()`SELECT cell_key, request_id FROM institutions_grid_featured`) as {
+      cell_key: string;
+      request_id: number;
+    }[];
+    return new Map(rows.map((r) => [r.cell_key, r.request_id]));
+  } catch (error) {
+    if (isMissingTable(error)) return new Map();
+    throw error;
+  }
+}
+
+export async function setGridFeatured(cellKey: string, requestId: number) {
+  const { row, col } = splitCellKey(cellKey);
+  if (!ROWS.some((r) => r.id === row) || !COLS.some((c) => c.id === col)) throw new Error("Unknown cell.");
+  await getSql()`
+    INSERT INTO institutions_grid_featured (cell_key, request_id, updated_at)
+    VALUES (${cellKey}, ${requestId}, now())
+    ON CONFLICT (cell_key) DO UPDATE SET request_id = EXCLUDED.request_id, updated_at = now()
+  `;
+}
+
+// Cell key ("{row}-{col}") → its requests (home ones first), and the one each
+// cell spells out (its "featured" request). Null when the database can't be
+// reached, so the grid falls back to topics. Pass the requests when the
+// caller already has them.
+export async function getGridRequests(requests?: InstitutionRequest[]): Promise<{
+  cells: Record<string, GridRequest[]>;
+  featured: Record<string, number>;
+} | null> {
+  let all: InstitutionRequest[];
+  let overrides: Map<string, number>;
+  try {
+    [all, overrides] = await Promise.all([requests ?? getRequests(), getFeaturedOverrides()]);
   } catch (e) {
     console.error("grid: tracker unavailable", e);
     return null;
@@ -139,21 +160,12 @@ export async function getGridRequests(): Promise<{
   });
   // In a cell: its own (home) requests by number, then references from elsewhere by number.
   for (const list of Object.values(cells)) list.sort((a, b) => Number(b.home) - Number(a.home) || a.num - b.num);
-  const cellTitle = (key: string) => {
-    const { row, col } = splitCellKey(key);
-    return `${rowName(row)} × ${colName(col)}`;
-  };
-  const details: Record<number, GridRequestDetail> = {};
-  for (const r of all)
-    details[r.id] = {
-      id: r.id,
-      name: r.name,
-      shortName: r.shortName,
-      description: r.description,
-      stage: requestStage(r.links, r.sites),
-      links: r.links,
-      sites: r.sites,
-      cells: cellsOf(r).map(cellTitle),
-    };
-  return { cells, details };
+  // Featured: an admin's pick if that request is still in the cell, else
+  // the first home request, else the first request.
+  const featured: Record<string, number> = {};
+  for (const [key, list] of Object.entries(cells)) {
+    const pick = overrides.get(key);
+    featured[key] = list.some((r) => r.id === pick) ? pick! : list[0].id;
+  }
+  return { cells, featured };
 }

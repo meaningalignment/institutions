@@ -1,13 +1,18 @@
 import type { Route } from "./+types/home";
 import { loadGridCells } from "../lib/content.server";
 import { Grid } from "../components/Grid";
+import { Tracker } from "../components/Tracker";
 import { useBodyClass } from "../lib/useBodyClass";
 import { OG_IMAGE_META, SITE_NAME, SITE_ORIGIN, TAB_META, TABS } from "../lib/constants";
-import { staticContentHeaders } from "../lib/cache.server";
 import { getCellFieldMap } from "../lib/resources.server";
 import { getGridRequests } from "../lib/grid-requests.server";
+import { loadTracker, trackerAction } from "../lib/tracker.server";
 
-export const headers = staticContentHeaders;
+// No shared caching: the page carries the live tracker, and admins see edit
+// controls, so a CDN copy could show one person's view to another.
+export function headers() {
+  return { "Cache-Control": "private, no-cache" };
+}
 
 let homeLoaderCache:
   | { cells: ReturnType<typeof loadGridCells>; cellFields: ReturnType<typeof getCellFieldMap> }
@@ -31,19 +36,36 @@ export function meta(_: Route.MetaArgs) {
   ];
 }
 
-export async function loader(_: Route.LoaderArgs) {
+export async function loader({ request }: Route.LoaderArgs) {
   if (!homeLoaderCache) {
     // cellFields drives the research-fields row and the ?field= highlight.
     homeLoaderCache = { cells: loadGridCells(), cellFields: getCellFieldMap() };
   }
-  // Tracker requests are live (not cached in-module); the route's
-  // s-maxage=300 lets the CDN absorb repeat hits.
-  const tracker = await getGridRequests();
-  return { ...homeLoaderCache, cellRequests: tracker?.cells ?? null, requestDetails: tracker?.details ?? null };
+  // The tracker is live (read on every request). If the database can't be
+  // reached, the grid falls back to cell titles and the tracker is left out.
+  let tracker: Awaited<ReturnType<typeof loadTracker>> | null = null;
+  try {
+    tracker = await loadTracker(request);
+  } catch (e) {
+    console.error("home: tracker unavailable", e);
+  }
+  const grid = tracker ? await getGridRequests(tracker.requests) : null;
+  return {
+    ...homeLoaderCache,
+    cellRequests: grid?.cells ?? null,
+    featured: grid?.featured ?? null,
+    tracker,
+  };
+}
+
+// The tracker's admin edits (and the grid's featured-request pick) post here.
+export async function action({ request }: Route.ActionArgs) {
+  return trackerAction(request);
 }
 
 export default function Home({ loaderData }: Route.ComponentProps) {
   useBodyClass("tab-agi");
+  const { tracker } = loaderData;
   return (
     <>
       <div id="grid-view">
@@ -52,9 +74,15 @@ export default function Home({ loaderData }: Route.ComponentProps) {
           cells={loaderData.cells}
           cellFields={loaderData.cellFields}
           cellRequests={loaderData.cellRequests}
-          requestDetails={loaderData.requestDetails}
+          featured={loaderData.featured}
+          canEdit={tracker?.canEdit ?? false}
         />
       </div>
+      {tracker && (
+        <section id="tracker" className="home-tracker">
+          <Tracker requests={tracker.requests} lenses={tracker.lenses} canEdit={tracker.canEdit} />
+        </section>
+      )}
     </>
   );
 }

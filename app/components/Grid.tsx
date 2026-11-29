@@ -1,5 +1,5 @@
-import { Fragment, useRef, useState, type CSSProperties } from "react";
-import { Link, useSearchParams } from "react-router";
+import { Fragment, useState, type CSSProperties } from "react";
+import { Link, useFetcher, useSearchParams } from "react-router";
 import {
   ROWS,
   COLS,
@@ -15,8 +15,7 @@ import {
   type TabId,
 } from "../lib/constants";
 import { RESOURCE_FIELDS } from "../lib/research-fields";
-import type { GridRequestDetail } from "../lib/grid-requests.server";
-import { GridRequestModal, gridRequestModalId } from "./GridRequestModal";
+import { showTrackerRequest } from "../lib/tracker-reveal";
 
 interface GridProps {
   tabId: TabId;
@@ -28,17 +27,19 @@ interface GridProps {
   // EXPLORATORY: AGI grid only. Cell key → its tracker requests (null when the
   // tracker couldn't be read). Drives the "Requests" view.
   cellRequests?: Record<string, GridRequest[]> | null;
-  // EXPLORATORY: each request's modal content, by id.
-  requestDetails?: Record<number, GridRequestDetail> | null;
+  // EXPLORATORY: cell key → the request id the cell spells out.
+  featured?: Record<string, number> | null;
+  // Admins can change a cell's featured request.
+  canEdit?: boolean;
 }
 
-// A cell's requests run together, separated by bullets (like the Human
-// grid's institutions). A request that spans several cells is named only in
-// its home cell; its other cells count it in a faint "+N" whose tooltip lists
-// the names. A name opens the request's modal.
-// "+N": the requests named in other cells that also belong here. Clicking it
-// opens a small menu under it; each name there opens its modal.
-// Hovering or focusing a name lights every cell its request belongs to.
+// Each cell spells out one request (its "featured" one: an admin's pick, else
+// its first home request, else its first) and counts the rest in a quiet
+// "+N". Clicking anywhere in the cell scrolls the tracker below the grid to
+// that request, or, when the cell holds several, opens a small picker of
+// them all (home ones first, then those that also belong here). Admins can
+// pick which one the cell spells out from there. Hovering or focusing a name
+// lights every cell its request belongs to.
 type SetHovered = (id: number | null) => void;
 const hoverProps = (id: number, setHovered: SetHovered) => ({
   onMouseEnter: () => setHovered(id),
@@ -47,106 +48,81 @@ const hoverProps = (id: number, setHovered: SetHovered) => ({
   onBlur: () => setHovered(null),
 });
 
-function AlsoHere({ cellKey, others, spaced, setHovered }: { cellKey: string; others: GridRequest[]; spaced: boolean; setHovered: SetHovered }) {
-  const id = `grid-also-${cellKey}`;
-  const label = `${others.length} more ${others.length === 1 ? "request" : "requests"} named in other cells`;
-  // Opens on hover (and on click or Enter, for touch and keyboards). Leaving
-  // the pill gives a moment to move onto the menu before it closes.
-  const closeTimer = useRef<number | undefined>(undefined);
-  const menu = () => document.getElementById(id) as (HTMLElement & { showPopover?: () => void; hidePopover?: () => void }) | null;
-  const open = () => {
-    window.clearTimeout(closeTimer.current);
-    const el = menu();
-    if (el && !el.matches(":popover-open")) el.showPopover?.();
-  };
-  const closeSoon = () => {
-    window.clearTimeout(closeTimer.current);
-    closeTimer.current = window.setTimeout(() => {
-      const el = menu();
-      if (el?.matches(":popover-open")) el.hidePopover?.();
-    }, 250);
-  };
-  return (
-    <>
-      {spaced && " "}
-      <button
-        type="button"
-        className="grid-req-others"
-        popoverTarget={id}
-        aria-label={label}
-        onMouseEnter={open}
-        onMouseLeave={closeSoon}
-        style={{ anchorName: `--${id}` } as CSSProperties}
-      >
-        +{others.length}
-      </button>
-      <div
-        id={id}
-        popover="auto"
-        className="req-menu grid-also-menu"
-        onMouseEnter={open}
-        onMouseLeave={closeSoon}
-        style={{ positionAnchor: `--${id}` } as CSSProperties}
-      >
-        <div className="grid-also-head">Also belongs here</div>
-        {others.map((r) => (
-          <button
-            key={r.id}
-            type="button"
-            className="grid-also-item"
-            title={r.name}
-            {...hoverProps(r.id, setHovered)}
-            onClick={() => {
-              menu()?.hidePopover?.();
-              openRequest(r.id);
-            }}
-          >
-            {r.shortName || r.name}
-          </button>
-        ))}
-      </div>
-    </>
-  );
-}
+type PopoverEl = HTMLElement & { hidePopover?: () => void };
 
-// The mark between names in a cell (U+2726 black four-pointed star).
-const SEP = "\u2726";
-
-const openRequest = (id: number) =>
-  (document.getElementById(gridRequestModalId(id)) as (HTMLElement & { showPopover?: () => void }) | null)?.showPopover?.();
-
-function CellRequestList({ cellKey, requests, setHovered }: { cellKey: string; requests: GridRequest[]; setHovered: SetHovered }) {
+function CellRequestPicker({
+  cellKey,
+  requests,
+  featuredId,
+  canEdit,
+  setHovered,
+}: {
+  cellKey: string;
+  requests: GridRequest[];
+  featuredId: number | undefined;
+  canEdit: boolean;
+  setHovered: SetHovered;
+}) {
+  const fetcher = useFetcher();
+  // Show an admin's pick straight away, before the loader reruns.
+  const pending = fetcher.formData?.get("requestId");
+  const currentId = pending ? Number(pending) : featuredId;
+  const featured = requests.find((r) => r.id === currentId) ?? requests[0];
+  const more = requests.length - 1;
+  const id = `grid-pick-${cellKey}`;
   const own = requests.filter((r) => r.home);
   const others = requests.filter((r) => !r.home);
-  return (
-    <span className="cell-required-label grid-req-line">
-      {/* With several names, separators also open and close the list: ✦ A ✦ B ✦ */}
-      {own.length > 1 && <span className="grid-req-sep" aria-hidden="true">{SEP} </span>}
-      {own.map((r, i) => (
-        <Fragment key={r.id}>
-          {i > 0 && <span className="grid-req-sep" aria-hidden="true"> {SEP} </span>}
-          {/* A span, not a <button>: buttons can't wrap inline with the text around them. */}
-          <span
-            role="button"
-            tabIndex={0}
-            className="grid-req-name"
-            title={r.name}
-            {...hoverProps(r.id, setHovered)}
-            onClick={() => openRequest(r.id)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" || e.key === " ") {
-                e.preventDefault();
-                openRequest(r.id);
-              }
-            }}
+  const choose = (r: GridRequest) => {
+    (document.getElementById(id) as PopoverEl | null)?.hidePopover?.();
+    setHovered(null);
+    showTrackerRequest(r.id);
+  };
+  const row = (r: GridRequest) => (
+    <div key={r.id} className="grid-pick-row">
+      <button type="button" className="grid-also-item" title={r.name} {...hoverProps(r.id, setHovered)} onClick={() => choose(r)}>
+        {r.shortName || r.name}
+      </button>
+      {canEdit &&
+        (r.id === featured.id ? (
+          <span className="grid-pick-current" title="This cell shows this request">In grid</span>
+        ) : (
+          <button
+            type="button"
+            className="grid-pick-feature"
+            onClick={() => fetcher.submit({ intent: "set-featured", cellKey, requestId: String(r.id) }, { method: "post" })}
           >
-            {r.shortName || r.name}
-          </span>
-        </Fragment>
-      ))}
-      {own.length > 1 && <span className="grid-req-sep" aria-hidden="true"> {SEP}</span>}
-      {others.length > 0 && <AlsoHere cellKey={cellKey} others={others} spaced={own.length > 0} setHovered={setHovered} />}
-    </span>
+            Show in grid
+          </button>
+        ))}
+    </div>
+  );
+  const label = more
+    ? `${featured.shortName || featured.name} and ${more} more ${more === 1 ? "request" : "requests"}: choose one`
+    : undefined;
+  return (
+    <>
+      <button
+        type="button"
+        className="grid-req-trigger cell-required-label"
+        title={featured.name}
+        aria-label={label}
+        popoverTarget={more ? id : undefined}
+        onClick={more ? undefined : () => choose(featured)}
+        {...hoverProps(featured.id, setHovered)}
+        style={{ anchorName: `--${id}` } as CSSProperties}
+      >
+        <span className="grid-req-name">{featured.shortName || featured.name}</span>
+        {more > 0 && <span className="grid-req-more"> +{more}</span>}
+      </button>
+      {more > 0 && (
+        <div id={id} popover="auto" className="req-menu grid-also-menu grid-pick-menu" style={{ positionAnchor: `--${id}` } as CSSProperties}>
+          {own.length > 0 && others.length > 0 && <div className="grid-also-head">In this cell</div>}
+          {own.map(row)}
+          {others.length > 0 && <div className="grid-also-head">Also belongs here</div>}
+          {others.map(row)}
+        </div>
+      )}
+    </>
   );
 }
 
@@ -254,7 +230,7 @@ function HumanTimeline({
   );
 }
 
-export function Grid({ tabId, cells, humanInstitutions, cellFields = {}, cellRequests, requestDetails }: GridProps) {
+export function Grid({ tabId, cells, humanInstitutions, cellFields = {}, cellRequests, featured, canEdit = false }: GridProps) {
   const [searchParams, setSearchParams] = useSearchParams();
   const focusedRow = searchParams.get("row");
   const showFields = tabId === "agi" && Object.keys(cellFields).length > 0;
@@ -428,7 +404,7 @@ export function Grid({ tabId, cells, humanInstitutions, cellFields = {}, cellReq
                         </td>
                       );
                     }
-                    // No link to the cell page: each request name opens its modal instead.
+                    // No link to the cell page: the cell points into the tracker below instead.
                     const reqClasses = ["grid-req-cell"];
                     const m = fieldClass(key);
                     if (m) reqClasses.push(m);
@@ -437,7 +413,13 @@ export function Grid({ tabId, cells, humanInstitutions, cellFields = {}, cellReq
                     return (
                       <td key={col.id} className={reqClasses.join(" ")}>
                         <div className="cell-content">
-                          <CellRequestList cellKey={key} requests={requests} setHovered={setHoveredReq} />
+                          <CellRequestPicker
+                            cellKey={key}
+                            requests={requests}
+                            featuredId={featured?.[key]}
+                            canEdit={canEdit}
+                            setHovered={setHoveredReq}
+                          />
                         </div>
                       </td>
                     );
@@ -553,9 +535,6 @@ export function Grid({ tabId, cells, humanInstitutions, cellFields = {}, cellReq
           </tbody>
         </table>
       </div>
-      {requestsView &&
-        requestDetails &&
-        Object.values(requestDetails).map((r) => <GridRequestModal key={r.id} r={r} />)}
       <footer className="grid-page-footer">
         <Link to="/theory-of-change">What is this?</Link>
         {SHOW_COMMUNITY_LINKS && (

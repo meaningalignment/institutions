@@ -190,9 +190,10 @@ export function SiteShell({
           <NavLink className="wiki-nav-primary" to="/theory-of-change">
             What is this?
           </NavLink>
-          <NavLink className="wiki-nav-primary" to="/tracker">
+          {/* The tracker lives under the AGI grid; a plain Link, since a NavLink to "/" would look active on the grid itself. */}
+          <Link className="wiki-nav-primary" to="/#tracker">
             Institution tracker
-          </NavLink>
+          </Link>
           {SHOW_RESOURCES_LINK && (
             <NavLink className="wiki-nav-primary" to="/resources">
               Resources

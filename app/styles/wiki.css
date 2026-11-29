@@ -2650,20 +2650,28 @@ button.req-stage-mark:focus-visible { outline: 2px solid var(--accent); outline-
 @media print { .req-review-open, .req-review { display: none !important; } }
 
 /* ── EXPLORATORY: AGI grid built from tracker requests ───────────── */
-.grid-req-line { text-align: inherit; }
-.grid-req-name {
-  cursor: pointer;
-  text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 3px;
+/* One request per cell. The whole cell is the button (its ::after covers the
+   cell); "+N" counts the others, quietly. */
+td.grid-req-cell { position: relative; cursor: pointer; }
+.grid-req-trigger {
+  all: unset; box-sizing: border-box; display: block; width: 100%; cursor: pointer;
+  text-align: inherit; color: var(--ink);
 }
-.grid-req-name:hover { color: var(--ink); text-decoration-color: var(--line-strong); }
-.grid-req-name:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: 2px; }
-.grid-req-sep { color: var(--ink); font-size: 0.9em; line-height: 0; vertical-align: 0.05em; }
-.grid-req-others {
-  all: unset; cursor: pointer; display: inline-block; vertical-align: baseline;
-  margin: 0 -2px; padding: 1px 6px; border-radius: 10px;
-  font-size: 0.85em; line-height: 1.4; color: var(--muted); background: color-mix(in srgb, var(--ink) 6%, transparent);
-}
-.grid-req-others:hover, .grid-req-others:focus-visible { color: var(--ink); background: color-mix(in srgb, var(--ink) 12%, transparent); }
+.grid-req-trigger::after { content: ""; position: absolute; inset: 0; }
+.grid-req-trigger:focus-visible { outline: none; }
+.grid-req-trigger:focus-visible::after { outline: 2px solid var(--accent); outline-offset: -2px; }
+.grid-req-name { text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 3px; }
+td.grid-req-cell:hover .grid-req-name { text-decoration-color: var(--line-strong); }
+.grid-req-more { font-size: 0.78em; color: var(--faint); font-variant-numeric: tabular-nums; white-space: nowrap; }
+td.grid-req-cell:hover .grid-req-more { color: var(--muted); }
+.grid-pick-row { display: flex; align-items: center; gap: 6px; }
+.grid-pick-row .grid-also-item { flex: 1; min-width: 0; }
+.grid-pick-feature { all: unset; flex: none; cursor: pointer; font: 500 11px/1.3 var(--ui-font); padding: 2px 6px; border-radius: 4px; white-space: nowrap; color: var(--muted); opacity: 0; }
+.grid-pick-row:hover .grid-pick-feature, .grid-pick-feature:focus-visible { opacity: 1; }
+.grid-pick-feature:hover { color: var(--ink); background: var(--wash); }
+@media (hover: none) { .grid-pick-feature { opacity: 1; } }
+.grid-pick-current { flex: none; font: 500 11px/1.3 var(--ui-font); padding: 2px 6px; white-space: nowrap; color: var(--faint); }
+.grid-pick-menu { max-width: 340px; }
 .grid-also-menu { min-width: 200px; max-width: 280px; text-align: left; }
 @supports (position-area: bottom) {
   .grid-also-menu { inset: auto; margin: 6px 0; position-area: bottom; position-try-fallbacks: flip-block; }
@@ -2681,8 +2689,15 @@ td.grid-req-cell { transition: background-color 120ms; }
 td.grid-req-cell.grid-req-lit { background: color-mix(in srgb, var(--accent) 12%, transparent); }
 td.grid-req-cell.grid-req-lit-home { background: color-mix(in srgb, var(--accent) 22%, transparent); }
 @media (prefers-reduced-motion: reduce) { td.grid-req-cell { transition: none; } }
-.grid-req-tracker-link { font-size: 13px; color: var(--muted); text-decoration: none; }
-.grid-req-tracker-link:hover { color: var(--ink); text-decoration: underline; }
+/* The tracker under the AGI grid; a request picked on the grid flashes. */
+.home-tracker { width: 100%; max-width: var(--grid-max-width); margin: 56px auto 0; padding-top: 32px; border-top: 1px solid var(--line); scroll-margin-top: 24px; }
+.home-tracker .req-page { max-width: none; }
+.req-row { scroll-margin-top: 24px; }
+@keyframes req-flash { from { background: color-mix(in srgb, var(--accent) 22%, transparent); } to { background: transparent; } }
+.req-row.req-flash > td { animation: req-flash 1.5s ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  .req-row.req-flash > td { animation: none; background: color-mix(in srgb, var(--accent) 12%, transparent); }
+}
 
 /* Links between requests (modal, under the description) and the list's "N designs" tag. */
 .req-designs-tag { font-size: 12px; color: var(--faint); white-space: nowrap; }

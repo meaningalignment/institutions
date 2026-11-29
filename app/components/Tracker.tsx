@@ -2,7 +2,7 @@
 // on the home page under the AGI grid (anchor #tracker); its data and actions
 // come from app/lib/tracker.server.ts.
 import React, { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { Link, useFetcher, useRouteLoaderData, useSearchParams } from "react-router";
+import { Link, useFetcher, useSearchParams } from "react-router";
 import { RequestSankey } from "./RequestSankey";
 import { StageMark } from "./StageMark";
 import type { ActionResult } from "../lib/tracker.server";
@@ -37,28 +37,9 @@ import {
 import {
   COLS,
   ROWS,
-  VISIONS,
   colName,
   rowName,
 } from "../lib/constants";
-
-// The AGI grid cells a request sits in (each of its scales × each of its
-// columns that exists on the grid), home cell first, with the cell's title.
-interface RequestCell {
-  href: string;
-  title: string;
-}
-function useRequestCells(r: InstitutionRequest): RequestCell[] {
-  const root = useRouteLoaderData("root") as { cellTitles?: { agi?: Record<string, string> } } | undefined;
-  const titles = root?.cellTitles?.agi ?? {};
-  const lens = r.lenses.find((l) => VISIONS.some((v) => v.id === l));
-  return r.rows.flatMap((row) =>
-    r.cols.flatMap((col) => {
-      const title = titles[`${row}-${col}`];
-      return title ? [{ href: `/cell/${row}/${col}${lens ? `?visions=${lens}` : ""}`, title }] : [];
-    })
-  );
-}
 
 // A tag that filters the list when clicked (adds a search pill).
 function FilterTag({
@@ -661,7 +642,6 @@ function RequestModal({
 }) {
   const id = `req-detail-${uid}`;
   const stage = requestStage(r.links, r.sites);
-  const cells = useRequestCells(r);
   const hints = r.siteHints.split(/\n+/).filter((line) => line.trim());
   const links = LINK_KINDS.flatMap((k) => r.links.filter((l) => l.kind === k));
   return (
@@ -699,21 +679,6 @@ function RequestModal({
                 <a href={l.url} target="_blank" rel="noopener noreferrer">
                   {l.title} <span aria-hidden="true">↗</span>
                 </a>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      {cells.length > 0 && (
-        <section className="req-modal-section">
-          <h3 className="req-modal-heading">
-            Relevant for <span className="req-modal-heading-note">{cells.length} grid {cells.length === 1 ? "cell" : "cells"}</span>
-          </h3>
-          <ul className="req-modal-cells">
-            {cells.map((c) => (
-              <li key={c.href}>
-                <Link to={c.href}>{c.title}</Link>
               </li>
             ))}
           </ul>
@@ -1111,7 +1076,6 @@ function RequestRow({
   }, [save.state, save.data]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const stage = requestStage(editing ? draft.links : r.links, r.sites);
-  const cells = useRequestCells(r);
 
   return (
     <tr id={anchor ? `request-${r.id}` : undefined} className={`req-row${editing ? " req-editing" : ""}`}>
@@ -1217,20 +1181,6 @@ function RequestRow({
               onClick={() => onFilter({ kind: "stage", value: stage, label: STAGE_LABEL[stage] })}
             />
           </dd>
-          {cells.length > 0 && (
-            <>
-              <dt>Relevant for</dt>
-              <dd>
-                <button type="button" className="req-sites-btn" popoverTarget={`req-detail-${uid}`}>
-                  {cells.length} grid {cells.length === 1 ? "cell" : "cells"}
-                </button>
-                <span className="req-side-note">
-                  <Link to={cells[0].href}>{cells[0].title}</Link>
-                  {cells.length > 1 && ` and ${cells.length - 1} ${cells.length === 2 ? "other" : "others"}`}
-                </span>
-              </dd>
-            </>
-          )}
           <dt className="req-side-sites">Pilot sites</dt>
           <dd className="req-side-sites">
             <SitesButton r={r} uid={uid} />

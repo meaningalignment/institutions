@@ -40,6 +40,8 @@ export interface GridRequest {
   num: number;
   /** True in the request's home cell (picked to spread names out), where its name shows. */
   home: boolean;
+  /** False when no cell spells out this request's name (it was squeezed out of the grid). */
+  shown: boolean;
 }
 
 export interface MethodTag {

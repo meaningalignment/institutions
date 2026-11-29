@@ -42,14 +42,17 @@ function isMissingTable(error: unknown) {
   return (error as { code?: string } | null)?.code === "42P01" || /does not exist/.test(String((error as Error)?.message));
 }
 
-// Admins' picks of which request a cell spells out: cell key → request id.
-async function getFeaturedOverrides(): Promise<Map<string, number>> {
+// Admins' picks of which request a cell spells out: cell key → request id,
+// and when each was made (featuring a request also makes that cell its home;
+// the latest pick wins when a request is featured in several cells).
+async function getFeaturedOverrides(): Promise<Map<string, { id: number; at: number }>> {
   try {
-    const rows = (await getSql()`SELECT cell_key, request_id FROM institutions_grid_featured`) as {
+    const rows = (await getSql()`SELECT cell_key, request_id, updated_at FROM institutions_grid_featured`) as {
       cell_key: string;
       request_id: number;
+      updated_at: Date | string | null;
     }[];
-    return new Map(rows.map((r) => [r.cell_key, r.request_id]));
+    return new Map(rows.map((r) => [r.cell_key, { id: r.request_id, at: r.updated_at ? new Date(r.updated_at).getTime() : 0 }]));
   } catch (error) {
     if (isMissingTable(error)) return new Map();
     throw error;
@@ -75,7 +78,7 @@ export async function getGridRequests(requests?: InstitutionRequest[]): Promise<
   featured: Record<string, number>;
 } | null> {
   let all: InstitutionRequest[];
-  let overrides: Map<string, number>;
+  let overrides: Map<string, { id: number; at: number }>;
   try {
     [all, overrides] = await Promise.all([requests ?? getRequests(), getFeaturedOverrides()]);
   } catch (e) {
@@ -103,11 +106,19 @@ export async function getGridRequests(requests?: InstitutionRequest[]): Promise<
     homeOf.set(id, key);
     named.set(key, (named.get(key) ?? 0) + 1);
   };
-  // 1. Clear calls and single-cell requests are fixed.
+  // 0. A request an admin featured in a cell lives there (latest pick wins).
+  const pickedHome = new Map<number, { key: string; at: number }>();
+  for (const [key, o] of overrides) {
+    const prev = pickedHome.get(o.id);
+    if (!prev || o.at > prev.at) pickedHome.set(o.id, { key, at: o.at });
+  }
+  // 1. Admins' picks, clear calls and single-cell requests are fixed.
   let rest: typeof all = [];
   for (const r of all) {
     const cells = cellsOf(r);
-    if (cells.includes(MOST_NEEDED_AT[r.id])) place(r.id, MOST_NEEDED_AT[r.id]);
+    const picked = pickedHome.get(r.id)?.key;
+    if (picked && cells.includes(picked)) place(r.id, picked);
+    else if (cells.includes(MOST_NEEDED_AT[r.id])) place(r.id, MOST_NEEDED_AT[r.id]);
     else if (cells.length === 1) place(r.id, cells[0]);
     else rest.push(r);
   }
@@ -155,17 +166,22 @@ export async function getGridRequests(requests?: InstitutionRequest[]): Promise<
       cellCount: r.rows.length * r.cols.length,
       sites: r.sites.length,
       num: i + 1,
+      shown: true,
     };
     for (const key of cellsOf(r)) (cells[key] ??= []).push({ ...base, home: key === homeOf.get(r.id) });
   });
   // In a cell: its own (home) requests by number, then references from elsewhere by number.
   for (const list of Object.values(cells)) list.sort((a, b) => Number(b.home) - Number(a.home) || a.num - b.num);
-  // Featured: an admin's pick if that request is still in the cell, else
-  // the first home request, else the first request.
+  // Featured: an admin's pick if that request still lives in the cell (it
+  // wasn't featured somewhere else since), else the first home request, else
+  // the first request.
   const featured: Record<string, number> = {};
   for (const [key, list] of Object.entries(cells)) {
-    const pick = overrides.get(key);
-    featured[key] = list.some((r) => r.id === pick) ? pick! : list[0].id;
+    const pick = overrides.get(key)?.id;
+    featured[key] = list.some((r) => r.id === pick && r.home) ? pick! : list[0].id;
   }
+  // A request whose name no cell spells out has been squeezed out of the grid.
+  const shownIds = new Set(Object.values(featured));
+  for (const list of Object.values(cells)) for (const r of list) r.shown = shownIds.has(r.id);
   return { cells, featured };
 }

@@ -2664,7 +2664,7 @@ td.grid-req-cell:hover .grid-req-more { color: var(--muted); }
 .grid-pick-row { display: flex; align-items: center; gap: 2px; }
 .grid-pick-row .grid-also-item { flex: 1; min-width: 0; }
 .grid-pick-check { flex: none; width: 14px; height: 14px; margin: 0 0 0 6px; cursor: pointer; accent-color: var(--accent); }
-.grid-pick-check-slot { flex: none; width: 14px; margin-left: 6px; }
+.grid-pick-unshown { font-size: 11px; font-style: italic; color: var(--muted); white-space: nowrap; }
 .grid-pick-menu { max-width: 340px; }
 .grid-also-menu { min-width: 200px; max-width: 280px; text-align: left; }
 @supports (position-area: bottom) {

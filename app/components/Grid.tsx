@@ -38,7 +38,8 @@ interface GridProps {
 // "+N". Clicking anywhere in the cell scrolls the tracker below the grid to
 // that request, or, when the cell holds several, opens a small picker of
 // them all (featured first, then home ones, then those that also belong here). Admins can
-// pick which one the cell spells out from there. Hovering or focusing a name
+// pick which one the cell spells out from there, which also
+// makes the cell that request's home, and see which requests no cell names. Hovering or focusing a name
 // lights every cell its request belongs to.
 type SetHovered = (id: number | null) => void;
 const hoverProps = (id: number, setHovered: SetHovered) => ({
@@ -76,8 +77,8 @@ function CellRequestPicker({
     ...requests.filter((r) => r !== featured && r.home),
     ...requests.filter((r) => r !== featured && !r.home),
   ];
-  // Picking a featured name only matters when the cell has two or more home requests.
-  const showChecks = canEdit && requests.filter((r) => r.home).length >= 2;
+  // Admins can tick any request to spell it out here, which also makes this cell its home.
+  const showChecks = canEdit && requests.length >= 2;
   const choose = (r: GridRequest) => {
     (document.getElementById(id) as PopoverEl | null)?.hidePopover?.();
     setHovered(null);
@@ -85,24 +86,22 @@ function CellRequestPicker({
   };
   const row = (r: GridRequest) => (
     <div key={r.id} className="grid-pick-row">
-      {showChecks &&
-        (r.home || r.id === featured.id ? (
-          <input
-            type="checkbox"
-            className="grid-pick-check"
-            aria-label="Show this name in the grid"
-            title="Show this name in the grid"
-            checked={r.id === featured.id}
-            onChange={() => {
-              if (r.id !== featured.id) fetcher.submit({ intent: "set-featured", cellKey, requestId: String(r.id) }, { method: "post" });
-            }}
-            onClick={(e) => e.stopPropagation()}
-          />
-        ) : (
-          <span className="grid-pick-check-slot" aria-hidden="true" />
-        ))}
+      {showChecks && (
+        <input
+          type="checkbox"
+          className="grid-pick-check"
+          aria-label="Show this name in the grid"
+          title="Show this name in the grid"
+          checked={r.id === featured.id}
+          onChange={() => {
+            if (r.id !== featured.id) fetcher.submit({ intent: "set-featured", cellKey, requestId: String(r.id) }, { method: "post" });
+          }}
+          onClick={(e) => e.stopPropagation()}
+        />
+      )}
       <button type="button" className="grid-also-item" title={r.name} {...hoverProps(r.id, setHovered)} onClick={() => choose(r)}>
         {r.shortName || r.name}
+        {canEdit && !r.shown && r.id !== featured.id && <span className="grid-pick-unshown"> not shown in grid</span>}
       </button>
     </div>
   );

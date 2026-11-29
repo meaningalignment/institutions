@@ -56,12 +56,8 @@ function CellRequestPicker({
   featuredId,
   canEdit,
   setHovered,
-  rowLabel,
-  colLabel,
 }: {
   cellKey: string;
-  rowLabel: string;
-  colLabel: string;
   requests: GridRequest[];
   featuredId: number | undefined;
   canEdit: boolean;
@@ -80,6 +76,8 @@ function CellRequestPicker({
     ...requests.filter((r) => r !== featured && r.home),
     ...requests.filter((r) => r !== featured && !r.home),
   ];
+  // Picking a featured name only matters when the cell has two or more home requests.
+  const showChecks = canEdit && requests.filter((r) => r.home).length >= 2;
   const choose = (r: GridRequest) => {
     (document.getElementById(id) as PopoverEl | null)?.hidePopover?.();
     setHovered(null);
@@ -87,21 +85,25 @@ function CellRequestPicker({
   };
   const row = (r: GridRequest) => (
     <div key={r.id} className="grid-pick-row">
+      {showChecks &&
+        (r.home || r.id === featured.id ? (
+          <input
+            type="checkbox"
+            className="grid-pick-check"
+            aria-label="Show this name in the grid"
+            title="Show this name in the grid"
+            checked={r.id === featured.id}
+            onChange={() => {
+              if (r.id !== featured.id) fetcher.submit({ intent: "set-featured", cellKey, requestId: String(r.id) }, { method: "post" });
+            }}
+            onClick={(e) => e.stopPropagation()}
+          />
+        ) : (
+          <span className="grid-pick-check-slot" aria-hidden="true" />
+        ))}
       <button type="button" className="grid-also-item" title={r.name} {...hoverProps(r.id, setHovered)} onClick={() => choose(r)}>
         {r.shortName || r.name}
       </button>
-      {canEdit &&
-        (r.id === featured.id ? (
-          <span className="grid-pick-current" title="This cell shows this request">In grid</span>
-        ) : (
-          <button
-            type="button"
-            className="grid-pick-feature"
-            onClick={() => fetcher.submit({ intent: "set-featured", cellKey, requestId: String(r.id) }, { method: "post" })}
-          >
-            Show in grid
-          </button>
-        ))}
     </div>
   );
   const label = more
@@ -125,7 +127,7 @@ function CellRequestPicker({
       {more > 0 && (
         <div id={id} popover="auto" className="req-menu grid-also-menu grid-pick-menu" style={{ positionAnchor: `--${id}` } as CSSProperties}>
           <div className="grid-pick-intro">
-            Learn more about the requests in {rowLabel} × {colLabel}:
+            Learn more about:
           </div>
           {ordered.map(row)}
         </div>
@@ -427,8 +429,6 @@ export function Grid({ tabId, cells, humanInstitutions, cellFields = {}, cellReq
                             featuredId={featured?.[key]}
                             canEdit={canEdit}
                             setHovered={setHoveredReq}
-                            rowLabel={row.name}
-                            colLabel={col.name}
                           />
                         </div>
                       </td>

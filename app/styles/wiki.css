@@ -2658,15 +2658,13 @@ td.grid-req-cell { position: relative; cursor: pointer; }
 .grid-req-trigger:focus-visible::after { outline: 2px solid var(--accent); outline-offset: -2px; }
 .grid-req-name { text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 3px; }
 td.grid-req-cell:hover .grid-req-name { text-decoration-color: var(--line-strong); }
-.grid-req-more { display: block; text-align: center; margin-top: 1px; font-size: 0.78em; color: var(--faint); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.grid-req-more { position: absolute; right: 8px; bottom: 6px; font-size: 0.78em; line-height: 1; color: var(--faint); font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; }
+td.grid-req-cell:has(.grid-req-more) { padding-bottom: 18px; }
 td.grid-req-cell:hover .grid-req-more { color: var(--muted); }
-.grid-pick-row { display: flex; align-items: center; gap: 6px; }
+.grid-pick-row { display: flex; align-items: center; gap: 2px; }
 .grid-pick-row .grid-also-item { flex: 1; min-width: 0; }
-.grid-pick-feature { all: unset; flex: none; cursor: pointer; font: 500 11px/1.3 var(--ui-font); padding: 2px 6px; border-radius: 4px; white-space: nowrap; color: var(--muted); opacity: 0; }
-.grid-pick-row:hover .grid-pick-feature, .grid-pick-feature:focus-visible { opacity: 1; }
-.grid-pick-feature:hover { color: var(--ink); background: var(--wash); }
-@media (hover: none) { .grid-pick-feature { opacity: 1; } }
-.grid-pick-current { flex: none; font: 500 11px/1.3 var(--ui-font); padding: 2px 6px; white-space: nowrap; color: var(--faint); }
+.grid-pick-check { flex: none; width: 14px; height: 14px; margin: 0 0 0 6px; cursor: pointer; accent-color: var(--accent); }
+.grid-pick-check-slot { flex: none; width: 14px; margin-left: 6px; }
 .grid-pick-menu { max-width: 340px; }
 .grid-also-menu { min-width: 200px; max-width: 280px; text-align: left; }
 @supports (position-area: bottom) {

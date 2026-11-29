@@ -2658,7 +2658,7 @@ td.grid-req-cell { position: relative; cursor: pointer; }
 .grid-req-trigger:focus-visible::after { outline: 2px solid var(--accent); outline-offset: -2px; }
 .grid-req-name { text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 3px; }
 td.grid-req-cell:hover .grid-req-name { text-decoration-color: var(--line-strong); }
-.grid-req-more { font-size: 0.78em; color: var(--faint); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.grid-req-more { display: block; text-align: center; margin-top: 1px; font-size: 0.78em; color: var(--faint); font-variant-numeric: tabular-nums; white-space: nowrap; }
 td.grid-req-cell:hover .grid-req-more { color: var(--muted); }
 .grid-pick-row { display: flex; align-items: center; gap: 6px; }
 .grid-pick-row .grid-also-item { flex: 1; min-width: 0; }
@@ -2672,7 +2672,7 @@ td.grid-req-cell:hover .grid-req-more { color: var(--muted); }
 @supports (position-area: bottom) {
   .grid-also-menu { inset: auto; margin: 6px 0; position-area: bottom; position-try-fallbacks: flip-block; }
 }
-.grid-also-head { padding: 4px 8px 6px; font: 650 10.5px/1.3 var(--ui-font); letter-spacing: .08em; text-transform: uppercase; color: var(--faint); }
+.grid-pick-intro { padding: 4px 8px 6px; font: 400 12px/1.4 var(--ui-font); color: var(--muted); }
 .grid-also-item {
   all: unset; box-sizing: border-box; display: block; width: 100%; cursor: pointer;
   padding: 6px 8px; border-radius: 4px; font-size: 13px; line-height: 1.35; color: var(--ink);

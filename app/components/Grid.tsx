@@ -37,7 +37,7 @@ interface GridProps {
 // its first home request, else its first) and counts the rest in a quiet
 // "+N". Clicking anywhere in the cell scrolls the tracker below the grid to
 // that request, or, when the cell holds several, opens a small picker of
-// them all (home ones first, then those that also belong here). Admins can
+// them all (featured first, then home ones, then those that also belong here). Admins can
 // pick which one the cell spells out from there. Hovering or focusing a name
 // lights every cell its request belongs to.
 type SetHovered = (id: number | null) => void;
@@ -56,8 +56,12 @@ function CellRequestPicker({
   featuredId,
   canEdit,
   setHovered,
+  rowLabel,
+  colLabel,
 }: {
   cellKey: string;
+  rowLabel: string;
+  colLabel: string;
   requests: GridRequest[];
   featuredId: number | undefined;
   canEdit: boolean;
@@ -70,8 +74,12 @@ function CellRequestPicker({
   const featured = requests.find((r) => r.id === currentId) ?? requests[0];
   const more = requests.length - 1;
   const id = `grid-pick-${cellKey}`;
-  const own = requests.filter((r) => r.home);
-  const others = requests.filter((r) => !r.home);
+  // One flat list: the featured request, then the cell's home ones, then the rest.
+  const ordered = [
+    featured,
+    ...requests.filter((r) => r !== featured && r.home),
+    ...requests.filter((r) => r !== featured && !r.home),
+  ];
   const choose = (r: GridRequest) => {
     (document.getElementById(id) as PopoverEl | null)?.hidePopover?.();
     setHovered(null);
@@ -112,14 +120,14 @@ function CellRequestPicker({
         style={{ anchorName: `--${id}` } as CSSProperties}
       >
         <span className="grid-req-name">{featured.shortName || featured.name}</span>
-        {more > 0 && <span className="grid-req-more"> +{more}</span>}
+        {more > 0 && <span className="grid-req-more">+{more}</span>}
       </button>
       {more > 0 && (
         <div id={id} popover="auto" className="req-menu grid-also-menu grid-pick-menu" style={{ positionAnchor: `--${id}` } as CSSProperties}>
-          {own.length > 0 && others.length > 0 && <div className="grid-also-head">In this cell</div>}
-          {own.map(row)}
-          {others.length > 0 && <div className="grid-also-head">Also belongs here</div>}
-          {others.map(row)}
+          <div className="grid-pick-intro">
+            Learn more about the requests in {rowLabel} × {colLabel}:
+          </div>
+          {ordered.map(row)}
         </div>
       )}
     </>
@@ -419,6 +427,8 @@ export function Grid({ tabId, cells, humanInstitutions, cellFields = {}, cellReq
                             featuredId={featured?.[key]}
                             canEdit={canEdit}
                             setHovered={setHoveredReq}
+                            rowLabel={row.name}
+                            colLabel={col.name}
                           />
                         </div>
                       </td>

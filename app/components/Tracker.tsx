@@ -640,12 +640,24 @@ function RequestModal({
   allSites: string[];
 }) {
   const id = `req-detail-${uid}`;
+  // Closing the modal remounts its body, so an admin's edit mode ends there.
+  const ref = useRef<HTMLDivElement>(null);
+  const [opened, setOpened] = useState(0);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const onToggle = (e: Event) => {
+      if ((e as ToggleEvent).newState === "closed") setOpened((n) => n + 1);
+    };
+    el.addEventListener("toggle", onToggle);
+    return () => el.removeEventListener("toggle", onToggle);
+  }, []);
   return (
-    <div id={id} popover="auto" className="req-popover req-modal" data-request-id={r.id}>
+    <div ref={ref} id={id} popover="auto" className="req-popover req-modal" data-request-id={r.id}>
       <button type="button" className="req-popover-close req-modal-close" popoverTarget={id} popoverTargetAction="hide" aria-label="Close">
         ×
       </button>
-      <RequestBody r={r} canEdit={canEdit} allSites={allSites} />
+      <RequestBody key={opened} r={r} canEdit={canEdit} allSites={allSites} />
     </div>
   );
 }
@@ -677,12 +689,13 @@ export function RequestDetail({
   );
 }
 
-// Title, short name (admins only, to edit), stage, description, links to other
-// requests, links, and the sites with their details, plus the site picker and
-// site hints for admins.
+// Title, stage, description, links to other requests, links, and the sites
+// with their details. Admins see the same by default, plus an Edit button that
+// shows every field and control (short name, site picker, link adding, …)
+// until Done; edit mode lasts for this view only.
 function RequestBody({
   r,
-  canEdit,
+  canEdit: isAdmin,
   allSites,
   heading: Heading = "h2",
 }: {
@@ -691,6 +704,8 @@ function RequestBody({
   allSites: string[];
   heading?: "h1" | "h2";
 }) {
+  const [editing, setEditing] = useState(false);
+  const canEdit = isAdmin && editing;
   const stage = requestStage(r.links, r.sites);
   const hints = r.siteHints.split(/\n+/).filter((line) => line.trim());
   const links = LINK_KINDS.flatMap((k) => r.links.filter((l) => l.kind === k));
@@ -706,6 +721,11 @@ function RequestBody({
       )}
       <div className="req-modal-meta">
         <StageMark stage={stage} />
+        {isAdmin && (
+          <button type="button" className="req-link-btn req-edit-toggle" aria-pressed={editing} onClick={() => setEditing((e) => !e)}>
+            {editing ? "Done" : "Edit"}
+          </button>
+        )}
       </div>
       {r.description && <p className="req-modal-desc">{r.description}</p>}
       <RequestRelationsBlock r={r} canEdit={canEdit} />

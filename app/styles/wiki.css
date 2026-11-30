@@ -2723,3 +2723,5 @@ td.grid-req-empty .cell-content { display: flex; flex-direction: column; gap: 4p
 @media (max-width: 640px) {
   .req-rel-groups li { grid-template-columns: 1fr; gap: 0; }
 }
+/* An admin's Edit / Done toggle on a request's modal and page */
+.req-modal-meta .req-edit-toggle { margin-left: auto; font-size: 13px; }

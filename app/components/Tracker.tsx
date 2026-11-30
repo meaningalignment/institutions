@@ -1,12 +1,12 @@
-// The institution tracker: requests for new institution designs. Rendered
-// on the home page under the AGI grid (anchor #tracker); its data and actions
-// come from app/lib/tracker.server.ts.
+// The institution tracker: requests for new institution designs, at /tracker,
+// and one request's own page (RequestDetail, at /tracker/<id>), which shows
+// what the tracker's request modal shows. Their data and admin actions come
+// from app/lib/tracker.server.ts.
 import React, { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { Link, useFetcher, useSearchParams } from "react-router";
+import { Link, useFetcher, useLocation, useSearchParams } from "react-router";
 import { RequestSankey } from "./RequestSankey";
 import { StageMark } from "./StageMark";
 import type { ActionResult } from "../lib/tracker.server";
-import { TRACKER_REVEAL_EVENT } from "../lib/tracker-reveal";
 import {
   LINK_KINDS,
   LINK_KIND_LABEL,
@@ -450,17 +450,15 @@ function SiteHints({ hints, r, canEdit }: { hints: string[]; r: InstitutionReque
   );
 }
 
-// The row's sites: the first site's name (and how many more), or "None yet".
-// Opens the request's modal.
-// The page's requests by id, and a way to open one's modal: links between
-// requests use it to jump from one modal to another.
+// Every request by id (just enough to name it): links between requests, and
+// the admin's picker for adding one, look the other end up here.
+export type RequestRef = Pick<InstitutionRequest, "id" | "name" | "shortName">;
 interface RequestNav {
-  byId: Map<number, InstitutionRequest>;
-  open: (id: number) => void;
+  byId: Map<number, RequestRef>;
 }
-const RequestNavContext = React.createContext<RequestNav>({ byId: new Map(), open: () => {} });
+const RequestNavContext = React.createContext<RequestNav>({ byId: new Map() });
 
-const requestLabel = (r: InstitutionRequest) => r.shortName || r.name;
+const requestLabel = (r: RequestRef) => r.shortName || r.name;
 
 // The four views of the links between requests, each with the kind stored and
 // which end this request is.
@@ -472,16 +470,16 @@ const RELATION_GROUPS = [
 ] as const;
 
 function RelationLink({ r, otherId, kind, outgoing, canEdit }: { r: InstitutionRequest; otherId: number; kind: RelationKind; outgoing: boolean; canEdit: boolean }) {
-  const { byId, open } = React.useContext(RequestNavContext);
+  const { byId } = React.useContext(RequestNavContext);
   const fetcher = useFetcher<ActionResult>();
   const other = byId.get(otherId);
   if (!other || fetcher.state !== "idle") return null;
   const [fromId, toId] = outgoing ? [r.id, otherId] : [otherId, r.id];
   return (
     <span className="req-rel-item">
-      <button type="button" className="req-rel-link" title={other.name} onClick={() => open(otherId)}>
+      <Link className="req-rel-link" title={other.name} to={`/tracker/${otherId}`}>
         {requestLabel(other)}
-      </button>
+      </Link>
       {canEdit && (
         <button
           type="button"
@@ -614,6 +612,8 @@ function RequestRelationsBlock({ r, canEdit }: { r: InstitutionRequest; canEdit:
   );
 }
 
+// The row's sites: the first site's name (and how many more), or "None yet".
+// Opens the request's modal.
 function SitesButton({ r, uid }: { r: InstitutionRequest; uid: string }) {
   const n = r.sites.length;
   const label = n ? `${r.sites[0].name}${n > 1 ? ` +${n - 1} more` : ""}` : "None yet";
@@ -627,8 +627,7 @@ function SitesButton({ r, uid }: { r: InstitutionRequest; uid: string }) {
 // ── Rows ───────────────────────────────────────────────────────────
 
 // The one modal a request opens (from its title, links summary or sites
-// count): stage, description, links, and the sites with their details, plus
-// the site picker and site hints for admins.
+// count). Its content is RequestBody, which the request's own page shows too.
 function RequestModal({
   r,
   uid,
@@ -641,15 +640,63 @@ function RequestModal({
   allSites: string[];
 }) {
   const id = `req-detail-${uid}`;
-  const stage = requestStage(r.links, r.sites);
-  const hints = r.siteHints.split(/\n+/).filter((line) => line.trim());
-  const links = LINK_KINDS.flatMap((k) => r.links.filter((l) => l.kind === k));
   return (
     <div id={id} popover="auto" className="req-popover req-modal" data-request-id={r.id}>
       <button type="button" className="req-popover-close req-modal-close" popoverTarget={id} popoverTargetAction="hide" aria-label="Close">
         ×
       </button>
-      <h2 className="req-modal-title">{r.name}</h2>
+      <RequestBody r={r} canEdit={canEdit} allSites={allSites} />
+    </div>
+  );
+}
+
+// A request's page at /tracker/<id>: the modal's content as a normal page,
+// with a way back to the grid and to the request's row in the tracker.
+export function RequestDetail({
+  r,
+  requests,
+  canEdit,
+  allSites,
+}: {
+  r: InstitutionRequest;
+  requests: RequestRef[];
+  canEdit: boolean;
+  allSites: string[];
+}) {
+  const nav = useMemo<RequestNav>(() => ({ byId: new Map(requests.map((x) => [x.id, x])) }), [requests]);
+  return (
+    <RequestNavContext.Provider value={nav}>
+      <article className="req-page req-detail-page">
+        <nav className="req-detail-nav">
+          <Link to="/">← Grid</Link>
+          <Link to={`/tracker#request-${r.id}`}>Show in tracker</Link>
+        </nav>
+        <RequestBody r={r} canEdit={canEdit} allSites={allSites} heading="h1" />
+      </article>
+    </RequestNavContext.Provider>
+  );
+}
+
+// Title, short name (editable for admins), stage, description, links to other
+// requests, links, and the sites with their details, plus the site picker and
+// site hints for admins.
+function RequestBody({
+  r,
+  canEdit,
+  allSites,
+  heading: Heading = "h2",
+}: {
+  r: InstitutionRequest;
+  canEdit: boolean;
+  allSites: string[];
+  heading?: "h1" | "h2";
+}) {
+  const stage = requestStage(r.links, r.sites);
+  const hints = r.siteHints.split(/\n+/).filter((line) => line.trim());
+  const links = LINK_KINDS.flatMap((k) => r.links.filter((l) => l.kind === k));
+  return (
+    <>
+      <Heading className="req-modal-title">{r.name}</Heading>
       {canEdit ? (
         <div className="req-modal-short">
           <span className="req-modal-short-label">Short name (for the grid)</span>
@@ -697,7 +744,7 @@ function RequestModal({
         {canEdit && <SitePicker requestId={r.id} taken={r.sites.map((s) => s.name)} allSites={allSites} />}
         {(hints.length > 0 || canEdit) && <SiteHints hints={hints} r={r} canEdit={canEdit} />}
       </section>
-    </div>
+    </>
   );
 }
 
@@ -1608,7 +1655,7 @@ export function Tracker({ requests, lenses, canEdit }: { requests: InstitutionRe
     return SORTS.some((o) => o.id === s) ? (s as SortKey) : "priority";
   });
   // Mirror the search and sort into the URL without a navigation (which
-  // would rerun the loader), keeping any other params such as ?request=.
+  // would rerun the loader).
   useEffect(() => {
     const url = new URL(window.location.href);
     for (const name of [...Object.values(PILL_PARAM), "q", "sort"]) url.searchParams.delete(name);
@@ -1628,57 +1675,17 @@ export function Tracker({ requests, lenses, canEdit }: { requests: InstitutionRe
       else next.delete(id);
       return next;
     });
-  // The request whose modal to open: from ?request=<id> (arriving from a grid
-  // cell) or a link between requests. `n` makes repeat opens rerun the effect.
-  const [openReq, setOpenReq] = useState<{ id: string; n: number } | null>(() => {
-    const id = searchParams.get("request");
-    return id ? { id, n: 0 } : null;
-  });
   const byId = useMemo(() => new Map(requests.map((r) => [r.id, r])), [requests]);
-  const nav = useMemo<RequestNav>(
-    () => ({
-      byId,
-      open: (id) => {
-        const url = new URL(window.location.href);
-        url.searchParams.set("request", String(id));
-        window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
-        setOpenReq((prev) => ({ id: String(id), n: (prev?.n ?? 0) + 1 }));
-      },
-    }),
-    [byId]
-  );
+  const nav = useMemo<RequestNav>(() => ({ byId }), [byId]);
   const filtered = pills.length > 0 || typed.trim() !== "";
-  const opened = useRef<typeof openReq>(null);
+  // The request to scroll to and flash, from the URL hash (#request-<id>):
+  // "Show in tracker" on a request's page links here that way.
+  const { hash } = useLocation();
+  const [reveal, setReveal] = useState<{ id: number } | null>(null);
   useEffect(() => {
-    if (!openReq || opened.current === openReq) return;
-    const modal = document.querySelector<HTMLElement>(`.req-modal[data-request-id="${CSS.escape(openReq.id)}"]`);
-    if (!modal) {
-      // Hidden by the search: clear it so the request shows, then try again.
-      if (filtered && byId.has(Number(openReq.id))) {
-        setPills([]);
-        setTyped("");
-      }
-      return;
-    }
-    opened.current = openReq;
-    modal.closest("tr")?.scrollIntoView({ block: "center" });
-    try {
-      (modal as HTMLElement & { showPopover(): void }).showPopover();
-    } catch {
-      // Already open, or popovers unsupported: the row is in view either way.
-    }
-  }, [openReq, filtered]); // eslint-disable-line react-hooks/exhaustive-deps
-  // The request to scroll to and flash: from the URL hash (#request-<id>) on
-  // load, or picked on the grid above (showTrackerRequest).
-  const [reveal, setReveal] = useState<{ id: number; n: number } | null>(null);
-  useEffect(() => {
-    const fromHash = /^#request-(\d+)$/.exec(window.location.hash);
-    if (fromHash) setReveal({ id: Number(fromHash[1]), n: 0 });
-    const onReveal = (e: Event) =>
-      setReveal((prev) => ({ id: (e as CustomEvent<number>).detail, n: (prev?.n ?? 0) + 1 }));
-    window.addEventListener(TRACKER_REVEAL_EVENT, onReveal);
-    return () => window.removeEventListener(TRACKER_REVEAL_EVENT, onReveal);
-  }, []);
+    const m = /^#request-(\d+)$/.exec(hash);
+    if (m) setReveal({ id: Number(m[1]) });
+  }, [hash]);
   const revealed = useRef<typeof reveal>(null);
   useEffect(() => {
     if (!reveal || revealed.current === reveal) return;
@@ -1695,7 +1702,7 @@ export function Tracker({ requests, lenses, canEdit }: { requests: InstitutionRe
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     el.scrollIntoView({ behavior: still ? "auto" : "smooth", block: "center" });
     el.classList.remove("req-flash");
-    void el.offsetWidth; // restart the animation on a repeat pick
+    void el.offsetWidth; // restart the animation on a repeat visit
     el.classList.add("req-flash");
     const t = window.setTimeout(() => el.classList.remove("req-flash"), 1600);
     return () => window.clearTimeout(t);
@@ -1762,7 +1769,7 @@ export function Tracker({ requests, lenses, canEdit }: { requests: InstitutionRe
   return (
     <RequestNavContext.Provider value={nav}>
     <div className="req-page">
-      <h2 className="req-title">Institution tracker</h2>
+      <h1 className="req-title">Institution tracker</h1>
       <p className="req-lede">Institutions we'd like designed and where they could be adopted.</p>
 
       <div className="req-filters">

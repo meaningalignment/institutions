@@ -15,7 +15,6 @@ import {
   type TabId,
 } from "../lib/constants";
 import { RESOURCE_FIELDS } from "../lib/research-fields";
-import { showTrackerRequest } from "../lib/tracker-reveal";
 
 interface GridProps {
   tabId: TabId;
@@ -36,9 +35,11 @@ interface GridProps {
 // Each cell spells out one request homed there (its "featured" one: an
 // admin's pick, else its first home request) and counts the rest in a quiet
 // "+N". A cell with no home request spells out no name, only its count, so
-// no request ever shows in two cells. Clicking anywhere in the cell scrolls the tracker below the grid to
-// that request, or, when the cell holds several, opens a small picker of
-// them all (featured first, then home ones, then those that also belong here). Admins can
+// no request ever shows in two cells. The name links to its request's page
+// (/tracker/<id>), as does the whole cell when it holds only that request;
+// a cell with several opens, from anywhere but the name, a small picker of
+// them all (featured first, then home ones, then those that also belong
+// here), each row a link to its request's page. Admins can
 // pick which one the cell spells out from there, which also
 // makes the cell that request's home, and see which requests no cell names. Hovering a visible name or
 // a picker row (or focusing a cell's lone name) lights every cell its request belongs to.
@@ -51,6 +52,8 @@ const hoverProps = (id: number, setHovered: SetHovered) => ({
 });
 
 type PopoverEl = HTMLElement & { hidePopover?: () => void };
+
+const requestHref = (id: number) => `/tracker/${id}`;
 
 function CellRequestPicker({
   cellKey,
@@ -80,10 +83,10 @@ function CellRequestPicker({
   ];
   // Admins can tick any request to spell it out here, which also makes this cell its home.
   const showChecks = canEdit && (requests.length >= 2 || !featured);
-  const choose = (r: GridRequest) => {
+  // Following a picker row closes the picker (a cmd-click leaves the page here).
+  const close = () => {
     (document.getElementById(id) as PopoverEl | null)?.hidePopover?.();
     setHovered(null);
-    showTrackerRequest(r.id);
   };
   const row = (r: GridRequest) => (
     <div key={r.id} className="grid-pick-row">
@@ -95,15 +98,16 @@ function CellRequestPicker({
           title="Show this name in the grid"
           checked={r.id === featured?.id}
           onChange={() => {
-            if (r.id !== featured?.id) fetcher.submit({ intent: "set-featured", cellKey, requestId: String(r.id) }, { method: "post" });
+            if (r.id !== featured?.id)
+              fetcher.submit({ intent: "set-featured", cellKey, requestId: String(r.id) }, { method: "post", action: "/tracker" });
           }}
           onClick={(e) => e.stopPropagation()}
         />
       )}
-      <button type="button" className="grid-also-item" title={r.name} {...hoverProps(r.id, setHovered)} onClick={() => choose(r)}>
+      <Link to={requestHref(r.id)} className="grid-also-item" title={r.name} {...hoverProps(r.id, setHovered)} onClick={close}>
         {r.shortName || r.name}
         {canEdit && !r.shown && r.id !== featured?.id && <span className="grid-pick-unshown"> not shown in grid</span>}
-      </button>
+      </Link>
     </div>
   );
   const label = !featured
@@ -111,27 +115,45 @@ function CellRequestPicker({
     : more
       ? `${featured.shortName || featured.name} and ${more} more ${more === 1 ? "request" : "requests"}: choose one`
       : undefined;
+  // A cell holding only its featured request is one link to that request's page.
+  if (featured && !more) {
+    return (
+      <Link
+        to={requestHref(featured.id)}
+        className="grid-req-trigger cell-required-label"
+        title={featured.name}
+        onFocus={() => setHovered(featured.id)}
+        onBlur={() => setHovered(null)}
+      >
+        {/* Only the name itself lights its request's cells, never the cell's padding. */}
+        <span className="grid-req-name" onMouseEnter={() => setHovered(featured.id)} onMouseLeave={() => setHovered(null)}>
+          {featured.shortName || featured.name}
+        </span>
+      </Link>
+    );
+  }
   return (
     <>
+      {featured && (
+        // The name links to its page and sits above the cell-wide picker button.
+        <Link
+          to={requestHref(featured.id)}
+          className="grid-req-name grid-req-name-link"
+          title={featured.name}
+          onMouseEnter={() => setHovered(featured.id)}
+          onMouseLeave={() => setHovered(null)}
+        >
+          {featured.shortName || featured.name}
+        </Link>
+      )}
       <button
         type="button"
-        className="grid-req-trigger cell-required-label"
-        title={featured?.name}
+        className={featured ? "grid-req-trigger grid-req-overlay" : "grid-req-trigger cell-required-label"}
         aria-label={label}
-        popoverTarget={more ? id : undefined}
-        onClick={more || !featured ? undefined : () => choose(featured)}
-        // Keyboard focus lights the featured request only when it is the sole one; with a +N, the
-        // picker rows do the lighting instead.
-        {...(featured && !more ? { onFocus: () => setHovered(featured.id), onBlur: () => setHovered(null) } : {})}
+        popoverTarget={id}
         style={{ anchorName: `--${id}` } as CSSProperties}
       >
-        {featured && (
-          // Only the name itself lights its request's cells, never the cell's padding or the +N.
-          <span className="grid-req-name" onMouseEnter={() => setHovered(featured.id)} onMouseLeave={() => setHovered(null)}>
-            {featured.shortName || featured.name}
-          </span>
-        )}
-        {more > 0 && <span className={featured ? "grid-req-more" : "grid-req-more grid-req-more-solo"}>+{more}</span>}
+        <span className={featured ? "grid-req-more" : "grid-req-more grid-req-more-solo"}>+{more}</span>
       </button>
       {more > 0 && (
         <div id={id} popover="auto" className="req-menu grid-also-menu grid-pick-menu" style={{ positionAnchor: `--${id}` } as CSSProperties}>

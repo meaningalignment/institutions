@@ -16,13 +16,13 @@ export function CellRequests({ rowId, colId }: { rowId: string; colId: string })
     <section className="detail-requests" aria-label="Institutions wanted here">
       <div className="detail-requests-head">
         <h2>Institutions wanted here</h2>
-        <Link to="/#tracker">Institution tracker →</Link>
+        <Link to="/tracker">Institution tracker →</Link>
       </div>
       <ul>
         {requests.map((r) => (
           <li key={r.id}>
             <div className="detail-requests-line">
-              <Link to={`/#request-${r.id}`} className="detail-requests-name">
+              <Link to={`/tracker/${r.id}`} className="detail-requests-name">
                 {r.name}
               </Link>
               <StageMark stage={r.stage} />

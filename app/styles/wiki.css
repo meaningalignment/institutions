@@ -2520,6 +2520,12 @@ button.req-stage-mark:focus-visible { outline: 2px solid var(--accent); outline-
   width: min(720px, calc(100vw - 32px)); max-height: calc(100vh - 80px); box-sizing: border-box;
   padding: 40px 44px 36px; border-radius: 12px; box-shadow: 0 24px 70px rgba(0, 0, 0, 0.3);
 }
+/* A request's own page (/tracker/<id>): the modal's content, as a page. */
+.req-page.req-detail-page { max-width: 720px; }
+.req-detail-nav { display: flex; justify-content: space-between; gap: 16px; margin: 14px 0 22px; font: 400 13px/1.4 var(--ui-font); }
+.req-detail-nav a { color: var(--muted); text-decoration: none; }
+.req-detail-nav a:hover, .req-detail-nav a:focus-visible { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+.req-detail-page .req-modal-title { margin: 0 0 12px; } /* size and weight: the site's page-title style */
 .req-popover.req-modal::backdrop { background: rgba(0, 0, 0, 0.42); }
 .req-modal-close { position: absolute; top: 14px; right: 14px; width: 32px; height: 32px; padding: 0; border-radius: 6px; text-align: center; font-size: 22px; line-height: 32px; }
 .req-modal-close:hover { background: var(--wash); color: var(--ink); }
@@ -2646,8 +2652,9 @@ button.req-stage-mark:focus-visible { outline: 2px solid var(--accent); outline-
 @media print { .req-review-open, .req-review { display: none !important; } }
 
 /* ── EXPLORATORY: AGI grid built from tracker requests ───────────── */
-/* One request per cell. The whole cell is the button (its ::after covers the
-   cell); "+N" counts the others, quietly. */
+/* One request per cell. A cell with only that request is one link to its
+   page; a cell with more is a picker button (its ::after covers the cell) with
+   the name, a link to its page, above it; "+N" counts the others, quietly. */
 td.grid-req-cell { position: relative; cursor: pointer; }
 .grid-req-trigger {
   all: unset; box-sizing: border-box; display: block; width: 100%; cursor: pointer;
@@ -2658,6 +2665,10 @@ td.grid-req-cell { position: relative; cursor: pointer; }
 .grid-req-trigger:focus-visible::after { outline: 2px solid var(--accent); outline-offset: -2px; }
 .grid-req-name { position: relative; z-index: 1; text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 3px; }
 td.grid-req-cell:hover .grid-req-name { text-decoration-color: var(--line-strong); }
+.grid-req-name-link { color: var(--ink); }
+td.grid-req-cell:hover .grid-req-name-link { text-decoration-color: transparent; }
+td.grid-req-cell .grid-req-name-link:hover { text-decoration-color: currentColor; }
+.grid-req-name-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
 .grid-req-more { position: absolute; right: 8px; bottom: 6px; font-size: 0.78em; line-height: 1; color: var(--faint); font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; }
 td.grid-req-cell { padding-block: 16px; } /* symmetric, so the corner +N never decentres the name */
 td.grid-req-cell:hover .grid-req-more { color: var(--muted); }
@@ -2684,9 +2695,7 @@ td.grid-req-cell { transition: background-color 120ms; }
 td.grid-req-cell.grid-req-lit { background: color-mix(in srgb, var(--accent) 12%, transparent); }
 td.grid-req-cell.grid-req-lit-home { background: color-mix(in srgb, var(--accent) 22%, transparent); }
 @media (prefers-reduced-motion: reduce) { td.grid-req-cell { transition: none; } }
-/* The tracker under the AGI grid; a request picked on the grid flashes. */
-.home-tracker { width: 100%; max-width: var(--grid-max-width); margin: 56px auto 0; padding-top: 32px; border-top: 1px solid var(--line); scroll-margin-top: 24px; }
-.home-tracker .req-page { max-width: none; }
+/* A request reached by "Show in tracker" (/tracker#request-<id>) flashes. */
 .req-row { scroll-margin-top: 24px; }
 @keyframes req-flash { from { background: color-mix(in srgb, var(--accent) 22%, transparent); } to { background: transparent; } }
 .req-row.req-flash > td { animation: req-flash 1.5s ease-out; }

@@ -1,15 +1,15 @@
 import type { Route } from "./+types/home";
 import { loadGridCells } from "../lib/content.server";
 import { Grid } from "../components/Grid";
-import { Tracker } from "../components/Tracker";
 import { useBodyClass } from "../lib/useBodyClass";
 import { OG_IMAGE_META, SITE_NAME, SITE_ORIGIN, TAB_META, TABS } from "../lib/constants";
 import { getCellFieldMap } from "../lib/resources.server";
 import { getGridRequests } from "../lib/grid-requests.server";
-import { loadTracker, trackerAction } from "../lib/tracker.server";
+import { loadTracker } from "../lib/tracker.server";
 
-// No shared caching: the page carries the live tracker, and admins see edit
-// controls, so a CDN copy could show one person's view to another.
+// No shared caching: the grid's cells are read live from the tracker, and
+// admins see the picker's featured-request checkboxes, so a CDN copy could
+// show one person's view to another.
 export function headers() {
   return { "Cache-Control": "private, no-cache" };
 }
@@ -42,7 +42,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     homeLoaderCache = { cells: loadGridCells(), cellFields: getCellFieldMap() };
   }
   // The tracker is live (read on every request). If the database can't be
-  // reached, the grid falls back to cell titles and the tracker is left out.
+  // reached, the grid falls back to cell titles.
   let tracker: Awaited<ReturnType<typeof loadTracker>> | null = null;
   try {
     tracker = await loadTracker(request);
@@ -54,35 +54,22 @@ export async function loader({ request }: Route.LoaderArgs) {
     ...homeLoaderCache,
     cellRequests: grid?.cells ?? null,
     featured: grid?.featured ?? null,
-    tracker,
+    canEdit: tracker?.canEdit ?? false,
   };
-}
-
-// The tracker's admin edits (and the grid's featured-request pick) post here.
-export async function action({ request }: Route.ActionArgs) {
-  return trackerAction(request);
 }
 
 export default function Home({ loaderData }: Route.ComponentProps) {
   useBodyClass("tab-agi");
-  const { tracker } = loaderData;
   return (
-    <>
-      <div id="grid-view">
-        <Grid
-          tabId="agi"
-          cells={loaderData.cells}
-          cellFields={loaderData.cellFields}
-          cellRequests={loaderData.cellRequests}
-          featured={loaderData.featured}
-          canEdit={tracker?.canEdit ?? false}
-        />
-      </div>
-      {tracker && (
-        <section id="tracker" className="home-tracker">
-          <Tracker requests={tracker.requests} lenses={tracker.lenses} canEdit={tracker.canEdit} />
-        </section>
-      )}
-    </>
+    <div id="grid-view">
+      <Grid
+        tabId="agi"
+        cells={loaderData.cells}
+        cellFields={loaderData.cellFields}
+        cellRequests={loaderData.cellRequests}
+        featured={loaderData.featured}
+        canEdit={loaderData.canEdit}
+      />
+    </div>
   );
 }

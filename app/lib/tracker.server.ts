@@ -1,6 +1,7 @@
-// The tracker's data and admin actions, used by the home route (the tracker
-// renders under the AGI grid there). Also handles the grid's featured-request
-// choice per cell.
+// The tracker's data and admin actions, used by /tracker and by each
+// request's page (/tracker/<id>); the home route reads the requests for the
+// grid. The action also handles the grid's featured-request choice per cell,
+// which the grid posts to /tracker.
 import { getSignedInResearcher, requireAdminSession } from "./auth.server";
 import {
   addRelation,

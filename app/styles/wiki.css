@@ -2437,6 +2437,12 @@ button.req-tag-btn:hover { background: var(--wash); color: var(--ink); }
 .req-scores strong { color: var(--muted); font-weight: 600; }
 .req-editing td .req-scores-edit label { display: inline-flex; align-items: center; gap: 8px; margin-top: 0; cursor: default; }
 .req-editing .req-desc { margin-top: 14px; }
+/* The request view's Details block (edit mode) */
+.req-details .req-tag-line:first-of-type { margin-top: 0; }
+.req-details .req-scores-edit label { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; }
+.req-links-draft-actions { display: flex; gap: 8px; margin-top: 8px; }
+.req-delete { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; margin-top: 20px; font-size: 13px; color: var(--muted); }
+.req-delete .req-link-btn { font-size: 13px; }
 .req-editing .req-title-line { margin-bottom: 4px; }
 .req-priority { color: var(--muted); }
 .req-sort { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }

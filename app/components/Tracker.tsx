@@ -3,7 +3,7 @@
 // what the tracker's request modal shows. Their data and admin actions come
 // from app/lib/tracker.server.ts.
 import React, { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { Link, useFetcher, useLocation, useSearchParams } from "react-router";
+import { Link, useFetcher, useLocation, useSearchParams, useSubmit } from "react-router";
 import { RequestSankey } from "./RequestSankey";
 import { StageMark } from "./StageMark";
 import type { ActionResult } from "../lib/tracker.server";
@@ -639,11 +639,13 @@ function SitesButton({ r, uid }: { r: InstitutionRequest; uid: string }) {
 function RequestModal({
   r,
   uid,
+  lenses,
   canEdit,
   allSites,
 }: {
   r: InstitutionRequest;
   uid: string;
+  lenses: RequestLens[];
   canEdit: boolean;
   allSites: string[];
 }) {
@@ -665,7 +667,7 @@ function RequestModal({
       <button type="button" className="req-popover-close req-modal-close" popoverTarget={id} popoverTargetAction="hide" aria-label="Close">
         ×
       </button>
-      <RequestBody key={opened} r={r} canEdit={canEdit} allSites={allSites} />
+      <RequestBody key={opened} r={r} uid={uid} lenses={lenses} canEdit={canEdit} allSites={allSites} inModal={id} />
     </div>
   );
 }
@@ -675,11 +677,13 @@ function RequestModal({
 export function RequestDetail({
   r,
   requests,
+  lenses,
   canEdit,
   allSites,
 }: {
   r: InstitutionRequest;
   requests: RequestRef[];
+  lenses: RequestLens[];
   canEdit: boolean;
   allSites: string[];
 }) {
@@ -691,7 +695,7 @@ export function RequestDetail({
           <Link to="/">← Grid</Link>
           <Link to={`/tracker#request-${r.id}`}>Show in tracker</Link>
         </nav>
-        <RequestBody r={r} canEdit={canEdit} allSites={allSites} heading="h1" />
+        <RequestBody r={r} uid={`page-${r.id}`} lenses={lenses} canEdit={canEdit} allSites={allSites} heading="h1" />
       </article>
     </RequestNavContext.Provider>
   );
@@ -699,18 +703,25 @@ export function RequestDetail({
 
 // Title, stage, description, links to other requests, links, and the sites
 // with their details. Admins see the same by default, plus an Edit button that
-// shows every field and control (short name, site picker, link adding, …)
-// until Done; edit mode lasts for this view only.
+// shows every field and control (short name, the Details block, site picker,
+// link adding, …) until Done; edit mode lasts for this view only.
 function RequestBody({
   r,
+  uid,
+  lenses,
   canEdit: isAdmin,
   allSites,
   heading: Heading = "h2",
+  inModal,
 }: {
   r: InstitutionRequest;
+  uid: string;
+  lenses: RequestLens[];
   canEdit: boolean;
   allSites: string[];
   heading?: "h1" | "h2";
+  /** The id of the modal (popover) this body sits in, if any. */
+  inModal?: string;
 }) {
   const [editing, setEditing] = useState(false);
   const canEdit = isAdmin && editing;
@@ -751,9 +762,10 @@ function RequestBody({
       ) : (
         r.description && <p className="req-modal-desc">{r.description}</p>
       )}
+      {canEdit && <RequestDetailsEditor r={r} uid={uid} lenses={lenses} inModal={inModal} />}
       <RequestRelationsBlock r={r} canEdit={canEdit} />
 
-      {links.length > 0 && (
+      {!canEdit && links.length > 0 && (
         <section className="req-modal-section">
           <h3 className="req-modal-heading">Links</h3>
           <ul className="req-modal-links">
@@ -787,25 +799,172 @@ function RequestBody({
   );
 }
 
+// What's saved, as local state that changes at once and follows the saved
+// value when it changes (after the save, or someone else's).
+function useSavedState<T>(saved: T) {
+  const key = JSON.stringify(saved);
+  const [value, setValue] = useState(saved);
+  useEffect(() => setValue(saved), [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  return [value, setValue] as const;
+}
+
+// One field of a request that saves itself on each change, through
+// update-request-many with just that field.
+function useFieldSave<T>(id: number, field: string, saved: T) {
+  const fetcher = useFetcher<ActionResult>();
+  const [value, setValue] = useSavedState(saved);
+  const save = (next: T) => {
+    setValue(next);
+    fetcher.submit({ intent: "update-request-many", id: String(id), value: JSON.stringify({ [field]: next }) }, { method: "post" });
+  };
+  const error = fetcher.state === "idle" && fetcher.data && !fetcher.data.ok ? fetcher.data.error : null;
+  return { value, save, error };
+}
+
+// Edit mode's other fields, under the description: columns, scales, lenses,
+// the three scores, links, and Delete. Each saves on its own as it changes,
+// except links, which are a draft until "Save links" (half-typed rows would
+// otherwise fail validation on every keystroke).
+function RequestDetailsEditor({
+  r,
+  uid,
+  lenses,
+  inModal,
+}: {
+  r: InstitutionRequest;
+  uid: string;
+  lenses: RequestLens[];
+  inModal?: string;
+}) {
+  const cols = useFieldSave(r.id, "cols", r.cols);
+  const rows = useFieldSave(r.id, "rows", r.rows);
+  const lensField = useFieldSave(r.id, "lenses", r.lenses);
+  const scores = useFieldSave(r.id, "scores", r.scores);
+  const error = cols.error || rows.error || lensField.error || scores.error;
+  return (
+    <section className="req-modal-section req-details">
+      <h3 className="req-modal-heading">Details</h3>
+      <div className="req-tag-line">
+        <span className="req-tag-label">Columns</span>
+        <MultiTags values={cols.value} options={colOptions} onChange={cols.save} addLabel="column" min={1} />
+      </div>
+      <div className="req-tag-line">
+        <span className="req-tag-label">Scales</span>
+        <MultiTags values={rows.value} options={rowOptions} onChange={rows.save} addLabel="scale" min={1} />
+      </div>
+      <div className="req-tag-line">
+        <span className="req-tag-label">Lenses</span>
+        <LensesEditor uid={uid} values={lensField.value} onChange={lensField.save} lenses={lenses} />
+      </div>
+      <ScoresEditor scores={scores.value} onChange={scores.save} />
+      {error && <div className="req-error">{error}</div>}
+      <LinksDraft r={r} />
+      <DeleteRequest r={r} inModal={inModal} />
+    </section>
+  );
+}
+
+// The links editor with its own Save links / Revert, shown once changed.
+function LinksDraft({ r }: { r: InstitutionRequest }) {
+  const fetcher = useFetcher<ActionResult>();
+  const [draft, setDraft] = useSavedState(r.links);
+  const changed = JSON.stringify(draft) !== JSON.stringify(r.links);
+  const saving = fetcher.state !== "idle";
+  // After a save, show what was stored (empty rows are dropped).
+  useEffect(() => {
+    if (fetcher.state === "idle" && fetcher.data?.ok) setDraft(r.links);
+  }, [fetcher.state, fetcher.data]); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <div className="req-links-draft">
+      <LinksEditor links={draft} sites={r.sites} onChange={setDraft} showStage={false} />
+      {changed && (
+        <div className="req-links-draft-actions">
+          <button
+            type="button"
+            className="req-btn req-btn-small"
+            disabled={saving}
+            onClick={() =>
+              fetcher.submit(
+                { intent: "update-request-many", id: String(r.id), value: JSON.stringify({ links: draft }) },
+                { method: "post" }
+              )
+            }
+          >
+            {saving ? "Saving…" : "Save links"}
+          </button>
+          <button type="button" className="req-btn-ghost req-btn-small" disabled={saving} onClick={() => setDraft(r.links)}>
+            Revert
+          </button>
+        </div>
+      )}
+      {fetcher.state === "idle" && fetcher.data && !fetcher.data.ok && <div className="req-error">{fetcher.data.error}</div>}
+    </div>
+  );
+}
+
+// Delete, with an inline confirm. On the request's page the action redirects
+// to /tracker; in the modal the modal is closed (the row then goes away).
+function DeleteRequest({ r, inModal }: { r: InstitutionRequest; inModal?: string }) {
+  const [confirming, setConfirming] = useState(false);
+  const fetcher = useFetcher<ActionResult>();
+  const submit = useSubmit();
+  const del = () => {
+    if (inModal) {
+      fetcher.submit({ intent: "delete-request", id: String(r.id) }, { method: "post" });
+      document.getElementById(inModal)?.hidePopover();
+    } else {
+      submit({ intent: "delete-request", id: String(r.id), then: "tracker" }, { method: "post" });
+    }
+  };
+  const sites = r.sites.length;
+  return (
+    <div className="req-delete">
+      {confirming ? (
+        <>
+          <span>
+            Delete this request{sites ? ` and its ${sites} pilot ${sites === 1 ? "site" : "sites"}` : ""}? This can't be undone.
+          </span>
+          <button type="button" className="req-link-btn req-danger" onClick={del}>
+            Delete
+          </button>
+          <button type="button" className="req-link-btn" onClick={() => setConfirming(false)}>
+            Cancel
+          </button>
+        </>
+      ) : (
+        <button type="button" className="req-link-btn req-danger" onClick={() => setConfirming(true)}>
+          Delete request
+        </button>
+      )}
+      {fetcher.data && !fetcher.data.ok && <span className="req-error">{fetcher.data.error}</span>}
+    </div>
+  );
+}
+
 // Links in a row's draft: kind, title and URL for each, plus "Add link".
 function LinksEditor({
   links,
   sites,
   onChange,
+  showStage = true,
 }: {
   links: RequestLink[];
   sites: RequestSite[];
   onChange: (links: RequestLink[]) => void;
+  /** The request view shows the stage already, beside Edit/Done. */
+  showStage?: boolean;
 }) {
   const update = (i: number, patch: Partial<RequestLink>) =>
     onChange(links.map((p, j) => (j === i ? { ...p, ...patch } : p)));
   const stage = requestStage(links, sites);
   return (
     <div className="req-links-edit">
-      <div className="req-stage-line">
-        <StageMark stage={stage} />
-        <span className="req-empty">follows from the links below and the sites</span>
-      </div>
+      {showStage && (
+        <div className="req-stage-line">
+          <StageMark stage={stage} />
+          <span className="req-empty">follows from the links below and the sites</span>
+        </div>
+      )}
       {links.map((p, i) => (
         <div key={i} className="req-link-edit">
           <select
@@ -1272,7 +1431,7 @@ function RequestRow({
             <SitesButton r={r} uid={uid} />
           </dd>
         </dl>
-        <RequestModal r={r} uid={uid} canEdit={canEdit} allSites={allSites} />
+        <RequestModal r={r} uid={uid} lenses={lenses} canEdit={canEdit} allSites={allSites} />
       </td>
     </tr>
   );

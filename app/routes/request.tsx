@@ -11,7 +11,7 @@ export function headers() {
 
 export async function loader({ request, params }: Route.LoaderArgs) {
   const id = Number(params.id);
-  const { requests, canEdit } = await loadTracker(request);
+  const { requests, lenses, canEdit } = await loadTracker(request);
   const r = Number.isInteger(id) ? requests.find((x) => x.id === id) : undefined;
   if (!r) throw data("Request not found", { status: 404 });
   // Every request, named only, for the links between requests; every site
@@ -22,7 +22,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
         a.localeCompare(b)
       )
     : [];
-  return { request: r, requests: refs, canEdit, allSites };
+  return { request: r, requests: refs, lenses, canEdit, allSites };
 }
 
 // Admin edits made on this page (the same ones the tracker's modal makes).
@@ -52,6 +52,6 @@ export function meta({ loaderData: d }: Route.MetaArgs) {
 }
 
 export default function RequestPage({ loaderData }: Route.ComponentProps) {
-  const { request, requests, canEdit, allSites } = loaderData;
-  return <RequestDetail key={request.id} r={request} requests={requests} canEdit={canEdit} allSites={allSites} />;
+  const { request, requests, lenses, canEdit, allSites } = loaderData;
+  return <RequestDetail key={request.id} r={request} requests={requests} lenses={lenses} canEdit={canEdit} allSites={allSites} />;
 }

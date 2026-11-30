@@ -2,6 +2,7 @@
 // request's page (/tracker/<id>); the home route reads the requests for the
 // grid. The action also handles the grid's featured-request choice per cell,
 // which the grid posts to /tracker.
+import { redirect } from "react-router";
 import { getSignedInResearcher, requireAdminSession } from "./auth.server";
 import {
   addRelation,
@@ -43,7 +44,7 @@ function positiveInteger(value: FormDataEntryValue | null) {
   return Number.isInteger(parsed) && parsed > 0 ? parsed : null;
 }
 
-export async function trackerAction(request: Request): Promise<ActionResult> {
+export async function trackerAction(request: Request): Promise<ActionResult | Response> {
   await requireAdminSession(request);
   const fd = await request.formData();
   const intent = String(fd.get("intent") || "");
@@ -70,7 +71,11 @@ export async function trackerAction(request: Request): Promise<ActionResult> {
       return { ok: false, error: "Missing id." };
     } else if (intent === "update-request") await updateRequestField(id, field, value);
     else if (intent === "update-request-many") await updateRequestFields(id, JSON.parse(value));
-    else if (intent === "delete-request") await deleteRequest(id);
+    else if (intent === "delete-request") {
+      await deleteRequest(id);
+      // From the request's own page, which no longer exists.
+      if (fd.get("then") === "tracker") return redirect("/tracker");
+    }
     else if (intent === "create-site") await createSite(id, value);
     else if (intent === "update-site") await updateSiteField(id, field, value);
     else if (intent === "delete-site") await deleteSite(id);

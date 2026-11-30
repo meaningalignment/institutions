@@ -114,7 +114,9 @@ await sql`
     END IF;
   END $$
 `;
-for (const col of ["likely", "soon", "leverage", "recognition"]) {
+// plausibility replaced urgency and recognition in the ranking (neglect ×
+// plausibility); soon and recognition are kept but no longer edited.
+for (const col of ["likely", "soon", "leverage", "recognition", "plausibility"]) {
   await sql.query(
     `ALTER TABLE institutions_requests ADD COLUMN IF NOT EXISTS ${col} smallint CHECK (${col} BETWEEN 1 AND 5)`
   );

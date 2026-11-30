@@ -56,40 +56,42 @@ export interface RequestRelations {
   usedBy: number[];
 }
 
-// Three 1–5 judgments used for ranking (null = not scored yet).
-//  neglect:  how neglected it is: how unlikely it gets built anyway, without
-//            anyone pushing (5 = nobody else will)
-//  urgency:  how soon it is needed, i.e. can find real application (5 = now)
-//  recognition: how widely people agree it's needed, the way to go (5 =
-//               everyone; safety is a 5, telocracy a 1)
-// Importance to work on = neglectedness × urgency × recognition: an
-// unrecognized need scores lower. An unscored recognition counts as 3. (A
-// fourth score, leverage, was dropped; its `leverage` column is no longer
-// read or written.)
-// The database stores neglect reversed, as `likely` (6 − neglect), and
-// urgency as `soon`; requests.server.ts converts at the boundary.
+// Two 1–5 judgments used for ranking (null = not scored yet).
+//  neglect:      how neglected it is: how unlikely it gets built anyway,
+//                without anyone pushing (5 = nobody else will)
+//  plausibility: how plausible the vision behind it is (Telocracy, safety…)
+//                and how accessible it is to build or adopt (5 = clearly both)
+// Importance to work on = neglectedness × plausibility. An unscored
+// plausibility counts as 3.
+// Earlier scores are still read but no longer edited or shown: urgency
+// (stored as `soon`) and recognition. A fourth, leverage, was dropped
+// earlier; its column is no longer read or written.
+// The database stores neglect reversed, as `likely` (6 − neglect);
+// requests.server.ts converts at the boundary.
 export interface RequestScores {
   neglect: number | null;
-  urgency: number | null;
-  recognition: number | null;
+  plausibility: number | null;
+  /** Legacy, read-only: no longer edited, shown or used in ranking. */
+  urgency?: number | null;
+  /** Legacy, read-only: no longer edited, shown or used in ranking. */
+  recognition?: number | null;
 }
-export const SCORE_KEYS = ["neglect", "urgency", "recognition"] as const;
+export const SCORE_KEYS = ["neglect", "plausibility"] as const;
 export type ScoreKey = (typeof SCORE_KEYS)[number];
 export const SCORE_LABEL: Record<ScoreKey, string> = {
   neglect: "Neglectedness",
-  urgency: "Urgency",
-  recognition: "Recognition",
+  plausibility: "Plausibility",
 };
 export const SCORE_HELP: Record<ScoreKey, string> = {
   neglect: "How unlikely it is to get built anyway, without anyone pushing for it (5 = nobody else will)",
-  urgency: "How soon it is needed: how soon it can find real application (5 = now)",
-  recognition: "How widely people agree it's needed and the way to go (5 = everyone, as with safety; 1 = almost nobody yet)",
+  plausibility: "How plausible the vision behind it is (Telocracy, safety…) and how accessible the thing is to build or adopt (5 = clearly both)",
 };
-export const PRIORITY_HELP = "Neglectedness × urgency × recognition (an unscored recognition counts as 3)";
+export const PRIORITY_LABEL = "Neglected × Plausible";
+export const PRIORITY_HELP = "Neglectedness × plausibility (an unscored plausibility counts as 3)";
 
 export function priority(s: RequestScores): number | null {
-  if (s.neglect == null || s.urgency == null) return null;
-  return s.neglect * s.urgency * (s.recognition ?? 3);
+  if (s.neglect == null) return null;
+  return s.neglect * (s.plausibility ?? 3);
 }
 
 // Links attached to a request. A "case" argues the institution is needed

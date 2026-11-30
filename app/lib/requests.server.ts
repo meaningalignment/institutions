@@ -24,11 +24,34 @@ function isMissingTable(error: unknown) {
   return (error as { code?: string } | null)?.code === "42P01" || /does not exist/.test(String((error as Error)?.message));
 }
 
+// Postgres "undefined_column": the plausibility column before its migration runs.
+function isMissingColumn(error: unknown) {
+  return (error as { code?: string } | null)?.code === "42703";
+}
+
+// Whether the plausibility column exists. Cached once it does; rechecked
+// while it doesn't, so it is picked up as soon as the migration runs.
+let plausibilityExists = false;
+async function hasPlausibility(): Promise<boolean> {
+  if (plausibilityExists) return true;
+  const rows = (await getSql()`
+    SELECT 1 FROM information_schema.columns
+    WHERE table_name = 'institutions_requests' AND column_name = 'plausibility'
+  `) as unknown[];
+  plausibilityExists = rows.length > 0;
+  return plausibilityExists;
+}
+
 export async function getRequests(): Promise<InstitutionRequest[]> {
   const sql = getSql();
   const [requests, sites, links, relations] = (await Promise.all([
-    sql`SELECT id, name, short_name, rows, cols, lenses, description, site_hints, likely, soon, recognition
-        FROM institutions_requests ORDER BY position, id`,
+    // Tolerate a database that hasn't added the plausibility column yet.
+    (sql`SELECT id, name, short_name, rows, cols, lenses, description, site_hints, likely, soon, recognition, plausibility
+        FROM institutions_requests ORDER BY position, id` as Promise<any[]>).catch((error: unknown) => {
+      if (!isMissingColumn(error)) throw error;
+      return sql`SELECT id, name, short_name, rows, cols, lenses, description, site_hints, likely, soon, recognition
+        FROM institutions_requests ORDER BY position, id`;
+    }),
     sql`SELECT id, request_id, name, instead, pain, success, status
         FROM institutions_request_sites ORDER BY position, id`,
     sql`SELECT request_id, kind, title, url FROM institutions_request_links ORDER BY position, id`,
@@ -76,7 +99,12 @@ export async function getRequests(): Promise<InstitutionRequest[]> {
     lenses: r.lenses,
     description: r.description,
     siteHints: r.site_hints,
-    scores: { neglect: r.likely == null ? null : 6 - r.likely, urgency: r.soon, recognition: r.recognition },
+    scores: {
+      neglect: r.likely == null ? null : 6 - r.likely,
+      plausibility: r.plausibility ?? null,
+      urgency: r.soon,
+      recognition: r.recognition,
+    },
     links: linksByRequest.get(r.id) ?? [],
     sites: byRequest.get(r.id) ?? [],
     relations: relationsByRequest.get(r.id) ?? { answers: [], designs: [], buildsOn: [], usedBy: [] },
@@ -215,10 +243,21 @@ export async function updateRequestFields(id: number, fields: Record<string, unk
     q.push(sql`UPDATE institutions_requests SET lenses = ${lenses} WHERE id = ${id}`);
   }
   if ("scores" in fields) {
+    // Only the ranked scores (SCORE_KEYS) are written, and only those sent;
+    // the legacy urgency (`soon`) and recognition columns are left alone.
     const s = (fields.scores ?? {}) as Record<string, unknown>;
-    const [neglect, soon, recognition] = SCORE_KEYS.map((k) => cleanScore(s[k]));
-    const likely = neglect == null ? null : 6 - neglect; // stored reversed
-    q.push(sql`UPDATE institutions_requests SET likely = ${likely}, soon = ${soon}, recognition = ${recognition} WHERE id = ${id}`);
+    const [neglect, plausibility] = SCORE_KEYS.map((k) => cleanScore(s[k]));
+    if ("neglect" in s) {
+      const likely = neglect == null ? null : 6 - neglect; // stored reversed
+      q.push(sql`UPDATE institutions_requests SET likely = ${likely} WHERE id = ${id}`);
+    }
+    if ("plausibility" in s) {
+      if (await hasPlausibility()) {
+        q.push(sql`UPDATE institutions_requests SET plausibility = ${plausibility} WHERE id = ${id}`);
+      } else {
+        check(plausibility == null, "Plausibility can't be saved yet: the database has no plausibility column (run the migration).");
+      }
+    }
   }
   if ("links" in fields) {
     const links = cleanLinks(fields.links);

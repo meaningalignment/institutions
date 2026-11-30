@@ -25,7 +25,7 @@ export interface GridCell {
 }
 
 // EXPLORATORY: one tracker request as the AGI grid shows it in a cell.
-// priority is requests.ts priority(): neglect × urgency × recognition.
+// priority is requests.ts priority(): neglect × plausibility.
 export interface GridRequest {
   id: number;
   name: string;

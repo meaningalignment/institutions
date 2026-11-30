@@ -15,6 +15,7 @@ import {
   REQUEST_STATUSES,
   STATUS_LABEL,
   PRIORITY_HELP,
+  PRIORITY_LABEL,
   SCORE_HELP,
   SCORE_KEYS,
   SCORE_LABEL,
@@ -822,7 +823,7 @@ function useFieldSave<T>(id: number, field: string, saved: T) {
 }
 
 // Edit mode's other fields, under the description: columns, scales, lenses,
-// the three scores, links, and Delete. Each saves on its own as it changes,
+// the two scores, links, and Delete. Each saves on its own as it changes,
 // except links, which are a draft until "Save links" (half-typed rows would
 // otherwise fail validation on every keystroke).
 function RequestDetailsEditor({
@@ -1201,7 +1202,7 @@ function LensRow({ lens }: { lens: RequestLens }) {
 
 const scoreOptions = [1, 2, 3, 4, 5];
 
-// The three ranking scores, as small 1–5 selects in edit mode.
+// The two ranking scores, as small 1–5 selects in edit mode.
 function ScoresEditor({ scores, onChange }: { scores: RequestScores; onChange: (s: RequestScores) => void }) {
   const p = priority(scores);
   return (
@@ -1250,11 +1251,10 @@ function Description({ text, links, uid }: { text: string; links: RequestLink[];
 }
 
 // Scores are mostly shown by the sort order and the Review scores table; a
-// row names only the ones that stand out: neglected or urgent.
+// row names only the one that stands out: neglected.
 function Standouts({ scores }: { scores: RequestScores }) {
   const notes = [
     scores.neglect === 5 && { text: "Neglected", help: SCORE_HELP.neglect },
-    scores.urgency === 5 && { text: "Urgent", help: SCORE_HELP.urgency },
   ].filter((n): n is { text: string; help: string } => !!n);
   if (!notes.length) return null;
   return (
@@ -1756,7 +1756,7 @@ function ScoreReview({ requests }: { requests: InstitutionRequest[] }) {
         <h2 className="req-modal-title">Review scores</h2>
         <p className="req-review-lede">
           {rows.length} {rows.length === 1 ? "request" : "requests"} matching the current filters. Click a dot to set a score (again to clear); changes save
-          straight away. Click a column heading to sort by it (again to reverse). The last column is neglectedness × urgency × recognition (an unscored recognition counts as 3).
+          straight away. Click a column heading to sort by it (again to reverse). The last column is neglectedness × plausibility (an unscored plausibility counts as 3).
         </p>
         <table className="req-review-table">
           <thead>
@@ -1766,7 +1766,7 @@ function ScoreReview({ requests }: { requests: InstitutionRequest[] }) {
               {SCORE_KEYS.map((k) => (
                 <React.Fragment key={k}>{heading(k, SCORE_LABEL[k], SCORE_HELP[k])}</React.Fragment>
               ))}
-              {heading("importance", "Neglected × Urgent × Recognized", PRIORITY_HELP)}
+              {heading("importance", PRIORITY_LABEL, PRIORITY_HELP)}
             </tr>
           </thead>
           <tbody>
@@ -1784,12 +1784,11 @@ function ScoreReview({ requests }: { requests: InstitutionRequest[] }) {
 
 type SortKey = "column" | "stage" | "priority" | ScoreKey;
 const SORTS: { id: SortKey; name: string }[] = [
-  { id: "priority", name: "Neglected × Urgent × Recognized" },
+  { id: "priority", name: PRIORITY_LABEL },
   { id: "column", name: "Grouped by type" },
   { id: "stage", name: "Grouped by stage" },
-  { id: "urgency", name: "Urgency" },
   { id: "neglect", name: "Neglectedness" },
-  { id: "recognition", name: "Recognition" },
+  { id: "plausibility", name: "Plausibility" },
 ];
 
 // Unscored requests sort last.
@@ -1801,7 +1800,7 @@ function sortValue(r: InstitutionRequest, key: Exclude<SortKey, "column" | "stag
 // ── Page ───────────────────────────────────────────────────────────
 
 // The search and sort live in the URL, so a filtered view can be linked to:
-// ?stage=wanted&lens=telocracy&q=agents&sort=urgency. Each pill kind is a
+// ?stage=wanted&lens=telocracy&q=agents&sort=plausibility. Each pill kind is a
 // repeatable param; typed words are q; the default sort is left out.
 const PILL_PARAM: Record<PillKind, string> = {
   column: "column",

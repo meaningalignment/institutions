@@ -97,6 +97,7 @@ function InlineText({
   multiline = false,
   placeholder,
   className = "",
+  required = false,
   onLocalChange,
 }: {
   intent: Intent;
@@ -106,6 +107,8 @@ function InlineText({
   multiline?: boolean;
   placeholder: string;
   className?: string;
+  /** Blank text is not saved: the field goes back to its value. */
+  required?: boolean;
   /** Draft mode: report the new value instead of saving it. */
   onLocalChange?: (value: string) => void;
 }) {
@@ -139,6 +142,11 @@ function InlineText({
 
   const commit = () => {
     setEditing(false);
+    if (required && !draft.trim()) {
+      setDraft(startRef.current);
+      onLocalChange?.(startRef.current);
+      return;
+    }
     if (onLocalChange || draft === shown) return;
     fetcher.submit({ intent, id: String(id), field, value: draft }, { method: "post" });
   };
@@ -711,7 +719,9 @@ function RequestBody({
   const links = LINK_KINDS.flatMap((k) => r.links.filter((l) => l.kind === k));
   return (
     <>
-      <Heading className="req-modal-title">{r.name}</Heading>
+      <Heading className="req-modal-title">
+        {canEdit ? <InlineText intent="update-request" id={r.id} field="name" value={r.name} placeholder="Name" required /> : r.name}
+      </Heading>
       {canEdit && (
         <div className="req-modal-short">
           <span className="req-modal-short-label">Short name (for the grid)</span>
@@ -727,7 +737,20 @@ function RequestBody({
           </button>
         )}
       </div>
-      {r.description && <p className="req-modal-desc">{r.description}</p>}
+      {canEdit ? (
+        <p className="req-modal-desc">
+          <InlineText
+            intent="update-request"
+            id={r.id}
+            field="description"
+            value={r.description}
+            multiline
+            placeholder="Add two or three sentences on what needs to be built"
+          />
+        </p>
+      ) : (
+        r.description && <p className="req-modal-desc">{r.description}</p>
+      )}
       <RequestRelationsBlock r={r} canEdit={canEdit} />
 
       {links.length > 0 && (

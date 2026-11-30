@@ -166,6 +166,12 @@ export async function updateRequestField(id: number, field: string, value: strin
     await sql`UPDATE institutions_requests SET site_hints = ${value}, updated_at = now() WHERE id = ${id}`;
   } else if (field === "shortName") {
     await sql`UPDATE institutions_requests SET short_name = ${value.trim()}, updated_at = now() WHERE id = ${id}`;
+  } else if (field === "name") {
+    const name = value.trim();
+    check(!!name, "A request needs a name.");
+    await sql`UPDATE institutions_requests SET name = ${name}, updated_at = now() WHERE id = ${id}`;
+  } else if (field === "description") {
+    await sql`UPDATE institutions_requests SET description = ${value.trim()}, updated_at = now() WHERE id = ${id}`;
   } else {
     throw new Error("Unknown field.");
   }

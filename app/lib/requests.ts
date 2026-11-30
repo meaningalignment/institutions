@@ -63,18 +63,14 @@ export interface RequestRelations {
 //                and how accessible it is to build or adopt (5 = clearly both)
 // Importance to work on = neglectedness × plausibility. An unscored
 // plausibility counts as 3.
-// Earlier scores are still read but no longer edited or shown: urgency
-// (stored as `soon`) and recognition. A fourth, leverage, was dropped
-// earlier; its column is no longer read or written.
+// Earlier scores (urgency, stored as `soon`; recognition; leverage) are no
+// longer read or written; migrate-requests.mjs --drop-old-scores drops their
+// columns once no deployed code reads them.
 // The database stores neglect reversed, as `likely` (6 − neglect);
 // requests.server.ts converts at the boundary.
 export interface RequestScores {
   neglect: number | null;
   plausibility: number | null;
-  /** Legacy, read-only: no longer edited, shown or used in ranking. */
-  urgency?: number | null;
-  /** Legacy, read-only: no longer edited, shown or used in ranking. */
-  recognition?: number | null;
 }
 export const SCORE_KEYS = ["neglect", "plausibility"] as const;
 export type ScoreKey = (typeof SCORE_KEYS)[number];

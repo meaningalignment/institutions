@@ -114,9 +114,10 @@ await sql`
     END IF;
   END $$
 `;
-// plausibility replaced urgency and recognition in the ranking (neglect ×
-// plausibility); soon and recognition are kept but no longer edited.
-for (const col of ["likely", "soon", "leverage", "recognition", "plausibility"]) {
+// The ranking scores: likely (neglectedness, stored reversed) and
+// plausibility. Older scores soon (urgency), recognition and leverage are no
+// longer read; see --drop-old-scores at the end.
+for (const col of ["likely", "plausibility"]) {
   await sql.query(
     `ALTER TABLE institutions_requests ADD COLUMN IF NOT EXISTS ${col} smallint CHECK (${col} BETWEEN 1 AND 5)`
   );
@@ -217,5 +218,18 @@ if (count === 0) {
   console.log(`Seeded ${requests.length} requests.`);
 } else {
   console.log(`institutions_requests already has ${count} rows; not seeding.`);
+}
+
+// ── After the merge only ────────────────────────────────────────────
+// Drop the retired score columns: soon (urgency), recognition, leverage.
+// Opt-in (`node scripts/migrate-requests.mjs --drop-old-scores`) and only
+// once every deployed version stops reading them: before the grid branch
+// merges, main still SELECTs soon and recognition, so dropping them would
+// break the live tracker. Irreversible: the values are gone.
+if (process.argv.includes("--drop-old-scores")) {
+  for (const col of ["soon", "recognition", "leverage"]) {
+    await sql.query(`ALTER TABLE institutions_requests DROP COLUMN IF EXISTS ${col}`);
+  }
+  console.log("Dropped the old score columns (soon, recognition, leverage).");
 }
 console.log("Requests tables are ready.");

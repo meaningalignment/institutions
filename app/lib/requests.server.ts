@@ -46,10 +46,10 @@ export async function getRequests(): Promise<InstitutionRequest[]> {
   const sql = getSql();
   const [requests, sites, links, relations] = (await Promise.all([
     // Tolerate a database that hasn't added the plausibility column yet.
-    (sql`SELECT id, name, short_name, rows, cols, lenses, description, site_hints, likely, soon, recognition, plausibility
+    (sql`SELECT id, name, short_name, rows, cols, lenses, description, site_hints, likely, plausibility
         FROM institutions_requests ORDER BY position, id` as Promise<any[]>).catch((error: unknown) => {
       if (!isMissingColumn(error)) throw error;
-      return sql`SELECT id, name, short_name, rows, cols, lenses, description, site_hints, likely, soon, recognition
+      return sql`SELECT id, name, short_name, rows, cols, lenses, description, site_hints, likely
         FROM institutions_requests ORDER BY position, id`;
     }),
     sql`SELECT id, request_id, name, instead, pain, success, status
@@ -102,8 +102,6 @@ export async function getRequests(): Promise<InstitutionRequest[]> {
     scores: {
       neglect: r.likely == null ? null : 6 - r.likely,
       plausibility: r.plausibility ?? null,
-      urgency: r.soon,
-      recognition: r.recognition,
     },
     links: linksByRequest.get(r.id) ?? [],
     sites: byRequest.get(r.id) ?? [],
@@ -243,8 +241,7 @@ export async function updateRequestFields(id: number, fields: Record<string, unk
     q.push(sql`UPDATE institutions_requests SET lenses = ${lenses} WHERE id = ${id}`);
   }
   if ("scores" in fields) {
-    // Only the ranked scores (SCORE_KEYS) are written, and only those sent;
-    // the legacy urgency (`soon`) and recognition columns are left alone.
+    // Only the scores sent are written.
     const s = (fields.scores ?? {}) as Record<string, unknown>;
     const [neglect, plausibility] = SCORE_KEYS.map((k) => cleanScore(s[k]));
     if ("neglect" in s) {

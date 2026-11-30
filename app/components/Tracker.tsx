@@ -677,7 +677,7 @@ export function RequestDetail({
   );
 }
 
-// Title, short name (editable for admins), stage, description, links to other
+// Title, short name (admins only, to edit), stage, description, links to other
 // requests, links, and the sites with their details, plus the site picker and
 // site hints for admins.
 function RequestBody({
@@ -697,18 +697,12 @@ function RequestBody({
   return (
     <>
       <Heading className="req-modal-title">{r.name}</Heading>
-      {canEdit ? (
+      {canEdit && (
         <div className="req-modal-short">
           <span className="req-modal-short-label">Short name (for the grid)</span>
           <InlineText intent="update-request" id={r.id} field="shortName" value={r.shortName} placeholder="Add a short name" />
           <span className="req-modal-short-hint">3–5 plain words</span>
         </div>
-      ) : (
-        r.shortName && (
-          <div className="req-modal-short">
-            <span className="req-modal-short-label">Short name</span> {r.shortName}
-          </div>
-        )
       )}
       <div className="req-modal-meta">
         <StageMark stage={stage} />
@@ -732,6 +726,7 @@ function RequestBody({
         </section>
       )}
 
+      {(canEdit || r.sites.length > 0) && (
       <section className="req-modal-section">
         <h3 className="req-modal-heading">
           Pilot sites <span className="req-modal-heading-note">real places that could adopt it</span>
@@ -744,6 +739,7 @@ function RequestBody({
         {canEdit && <SitePicker requestId={r.id} taken={r.sites.map((s) => s.name)} allSites={allSites} />}
         {(hints.length > 0 || canEdit) && <SiteHints hints={hints} r={r} canEdit={canEdit} />}
       </section>
+      )}
     </>
   );
 }

@@ -2690,11 +2690,6 @@ td.grid-req-cell:hover .grid-req-more { color: var(--muted); }
 .grid-also-item:hover, .grid-also-item:focus-visible { background: var(--wash); }
 td.grid-req-empty .cell-content { display: flex; flex-direction: column; gap: 4px; }
 .grid-req-none { font-size: 10.5px; color: var(--faint); }
-/* Hovering a request's name tints every cell it belongs to; its home cell more. */
-td.grid-req-cell { transition: background-color 120ms; }
-td.grid-req-cell.grid-req-lit { background: color-mix(in srgb, var(--accent) 12%, transparent); }
-td.grid-req-cell.grid-req-lit-home { background: color-mix(in srgb, var(--accent) 22%, transparent); }
-@media (prefers-reduced-motion: reduce) { td.grid-req-cell { transition: none; } }
 /* A request reached by "Show in tracker" (/tracker#request-<id>) flashes. */
 .req-row { scroll-margin-top: 24px; }
 @keyframes req-flash { from { background: color-mix(in srgb, var(--accent) 22%, transparent); } to { background: transparent; } }

@@ -41,15 +41,7 @@ interface GridProps {
 // them all (featured first, then home ones, then those that also belong
 // here), each row a link to its request's page. Admins can
 // pick which one the cell spells out from there, which also
-// makes the cell that request's home, and see which requests no cell names. Hovering a visible name or
-// a picker row (or focusing a cell's lone name) lights every cell its request belongs to.
-type SetHovered = (id: number | null) => void;
-const hoverProps = (id: number, setHovered: SetHovered) => ({
-  onMouseEnter: () => setHovered(id),
-  onMouseLeave: () => setHovered(null),
-  onFocus: () => setHovered(id),
-  onBlur: () => setHovered(null),
-});
+// makes the cell that request's home, and see which requests no cell names.
 
 type PopoverEl = HTMLElement & { hidePopover?: () => void };
 
@@ -60,13 +52,11 @@ function CellRequestPicker({
   requests,
   featuredId,
   canEdit,
-  setHovered,
 }: {
   cellKey: string;
   requests: GridRequest[];
   featuredId: number | undefined;
   canEdit: boolean;
-  setHovered: SetHovered;
 }) {
   const fetcher = useFetcher();
   // Show an admin's pick straight away, before the loader reruns.
@@ -84,10 +74,7 @@ function CellRequestPicker({
   // Admins can tick any request to spell it out here, which also makes this cell its home.
   const showChecks = canEdit && (requests.length >= 2 || !featured);
   // Following a picker row closes the picker (a cmd-click leaves the page here).
-  const close = () => {
-    (document.getElementById(id) as PopoverEl | null)?.hidePopover?.();
-    setHovered(null);
-  };
+  const close = () => (document.getElementById(id) as PopoverEl | null)?.hidePopover?.();
   const row = (r: GridRequest) => (
     <div key={r.id} className="grid-pick-row">
       {showChecks && (
@@ -104,7 +91,7 @@ function CellRequestPicker({
           onClick={(e) => e.stopPropagation()}
         />
       )}
-      <Link to={requestHref(r.id)} className="grid-also-item" title={r.name} {...hoverProps(r.id, setHovered)} onClick={close}>
+      <Link to={requestHref(r.id)} className="grid-also-item" title={r.name} onClick={close}>
         {r.shortName || r.name}
         {canEdit && !r.shown && r.id !== featured?.id && <span className="grid-pick-unshown"> not shown in grid</span>}
       </Link>
@@ -122,11 +109,8 @@ function CellRequestPicker({
         to={requestHref(featured.id)}
         className="grid-req-trigger cell-required-label"
         title={featured.name}
-        onFocus={() => setHovered(featured.id)}
-        onBlur={() => setHovered(null)}
       >
-        {/* Only the name itself lights its request's cells, never the cell's padding. */}
-        <span className="grid-req-name" onMouseEnter={() => setHovered(featured.id)} onMouseLeave={() => setHovered(null)}>
+        <span className="grid-req-name">
           {featured.shortName || featured.name}
         </span>
       </Link>
@@ -140,8 +124,6 @@ function CellRequestPicker({
           to={requestHref(featured.id)}
           className="grid-req-name grid-req-name-link"
           title={featured.name}
-          onMouseEnter={() => setHovered(featured.id)}
-          onMouseLeave={() => setHovered(null)}
         >
           {featured.shortName || featured.name}
         </Link>
@@ -301,7 +283,6 @@ export function Grid({ tabId, cells, humanInstitutions, cellFields = {}, cellReq
   // EXPLORATORY: the AGI grid shows tracker requests. It falls back to the
   // cell titles from data/cells/*.md only when the tracker couldn't be read.
   const requestsView = tabId === "agi" && !!cellRequests;
-  const [hoveredReq, setHoveredReq] = useState<number | null>(null);
   const tab = TABS[tabId];
   // Cells carry the highlighted field along, so their "Back to grid" returns here.
   const cellHref = (row: string, col: string) =>
@@ -449,8 +430,6 @@ export function Grid({ tabId, cells, humanInstitutions, cellFields = {}, cellReq
                     const reqClasses = ["grid-req-cell"];
                     const m = fieldClass(key);
                     if (m) reqClasses.push(m);
-                    const lit = hoveredReq === null ? undefined : requests.find((r) => r.id === hoveredReq);
-                    if (lit) reqClasses.push(lit.home ? "grid-req-lit grid-req-lit-home" : "grid-req-lit");
                     return (
                       <td key={col.id} className={reqClasses.join(" ")}>
                         <div className="cell-content">
@@ -459,7 +438,6 @@ export function Grid({ tabId, cells, humanInstitutions, cellFields = {}, cellReq
                             requests={requests}
                             featuredId={featured?.[key]}
                             canEdit={canEdit}
-                            setHovered={setHoveredReq}
                           />
                         </div>
                       </td>

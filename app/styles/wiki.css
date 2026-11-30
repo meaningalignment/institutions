@@ -2674,3 +2674,20 @@ button.req-stage-mark:focus-visible { outline: 2px solid var(--accent); outline-
 @media (max-width: 640px) {
   .req-rel-groups li { grid-template-columns: 1fr; gap: 0; }
 }
+/* Tracker on phones: each request stacks (name and description, then its
+   stage and sites) so the list never scrolls sideways. */
+@media screen and (max-width: 700px) {
+  .req-table-wrap { overflow-x: visible; }
+  table.req-table { min-width: 0; }
+  table.req-table, .req-table tbody, .req-table tr, .req-table th, .req-table td { display: block; }
+  .req-table td { height: auto; border-right: 0; }
+  .req-table td.req-name { width: auto; padding: 18px 0 0; border-bottom: 0; }
+  .req-table td.req-sites { width: auto; padding: 12px 0 18px; }
+  .req-table tr.req-group th { padding-left: 0; padding-right: 0; }
+  .req-desc { max-width: none; overflow-wrap: break-word; }
+  .req-search { flex-basis: 100%; min-width: 0; }
+  .req-sort { display: flex; flex: 1; }
+  .req-sort select { flex: 1; min-width: 0; }
+  .req-summary { gap: 8px 16px; }
+  .req-summary-stages { gap: 6px 14px; }
+}

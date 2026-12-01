@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState, type CSSProperties } from "react";
+import { Fragment, useEffect, useRef, useState, type CSSProperties } from "react";
 import { Link, useFetcher, useSearchParams } from "react-router";
 import {
   ROWS,
@@ -161,19 +161,35 @@ function CellRequestPicker({
 // The grid's one popup: the request picked from a cell, read-only.
 function CellModal({ request }: { request: GridRequest | null }) {
   const detail = useFetcher<RequestPageData>();
-  const openId = request?.id ?? null;
+  const ref = useRef<HTMLDivElement>(null);
+  // A request reached by a link inside the popup ("Answers", "Builds on", …).
+  const [jump, setJump] = useState<{ id: number; name: string } | null>(null);
+  useEffect(() => setJump(null), [request]);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const onToggle = (e: Event) => {
+      if ((e as ToggleEvent).newState === "closed") setJump(null);
+    };
+    el.addEventListener("toggle", onToggle);
+    return () => el.removeEventListener("toggle", onToggle);
+  }, []);
+  const openId = jump?.id ?? request?.id ?? null;
   useEffect(() => {
     if (openId != null) detail.load(requestHref(openId));
+    ref.current?.scrollTo?.(0, 0);
   }, [openId]); // eslint-disable-line react-hooks/exhaustive-deps
-  const close = () => (document.getElementById(CELL_MODAL_ID) as PopoverEl | null)?.hidePopover?.();
+  const close = () => ref.current?.hidePopover?.();
   const loaded = detail.data && detail.data.request.id === openId ? detail.data : null;
-  const trackerLink = request && (
-    <Link className="grid-cell-tracker" to={`/tracker#request-${request.id}`} onClick={close}>
+  const openOther = (id: number) =>
+    setJump({ id, name: detail.data?.requests.find((x) => x.id === id)?.name ?? "" });
+  const trackerLink = openId != null && (
+    <Link className="grid-cell-tracker" to={`/tracker#request-${openId}`} onClick={close}>
       Show in tracker →
     </Link>
   );
   return (
-    <div id={CELL_MODAL_ID} popover="auto" className="req-popover req-modal grid-cell-modal">
+    <div ref={ref} id={CELL_MODAL_ID} popover="auto" className="req-popover req-modal grid-cell-modal">
       <button
         type="button"
         className="req-popover-close req-modal-close"
@@ -185,13 +201,15 @@ function CellModal({ request }: { request: GridRequest | null }) {
       </button>
       {request &&
         (loaded ? (
-          <RequestPanel r={loaded.request} requests={loaded.requests} lenses={loaded.lenses} foot={trackerLink} />
+          <RequestPanel r={loaded.request} requests={loaded.requests} lenses={loaded.lenses} foot={trackerLink} onOpen={openOther} />
         ) : (
           <>
-            <h2 className="req-modal-title">{request.name}</h2>
-            <div className="req-modal-meta">
-              <StageMark stage={request.stage} />
-            </div>
+            <h2 className="req-modal-title">{jump ? jump.name : request.name}</h2>
+            {!jump && (
+              <div className="req-modal-meta">
+                <StageMark stage={request.stage} />
+              </div>
+            )}
             <p className="req-empty" aria-live="polite">
               Loading…
             </p>

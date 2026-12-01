@@ -45,7 +45,7 @@ export interface InstitutionRequest {
 // "A builds_on B": A relies on B.
 export const RELATION_KINDS = ["answers", "builds_on"] as const;
 export type RelationKind = (typeof RELATION_KINDS)[number];
-export const RELATION_KIND_LABEL: Record<RelationKind, string> = { answers: "Answers", builds_on: "Builds on" };
+export const RELATION_KIND_LABEL: Record<RelationKind, string> = { answers: "A design for", builds_on: "Builds on" };
 
 // Each relation seen from both ends: `answers` / `buildsOn` are this
 // request's outgoing links, `designs` / `usedBy` the reverse ones.

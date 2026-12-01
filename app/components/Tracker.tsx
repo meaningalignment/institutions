@@ -460,30 +460,42 @@ function SiteHints({ hints, r, canEdit }: { hints: string[]; r: InstitutionReque
 export type RequestRef = Pick<InstitutionRequest, "id" | "name" | "shortName">;
 interface RequestNav {
   byId: Map<number, RequestRef>;
+  /** Where set (the grid's popup), a link to another request opens it in place instead of going to its page. */
+  open?: (id: number) => void;
 }
 const RequestNavContext = React.createContext<RequestNav>({ byId: new Map() });
 
-const requestLabel = (r: RequestRef) => r.shortName || r.name;
 
 // The four views of the links between requests, each with the kind stored and
 // which end this request is.
 const RELATION_GROUPS = [
-  { key: "answers", label: "Answers", kind: "answers", outgoing: true },
+  { key: "answers", label: "A design for", kind: "answers", outgoing: true },
   { key: "designs", label: "Proposed designs", kind: "answers", outgoing: false },
   { key: "buildsOn", label: "Builds on", kind: "builds_on", outgoing: true },
   { key: "usedBy", label: "Used by", kind: "builds_on", outgoing: false },
 ] as const;
 
 function RelationLink({ r, otherId, kind, outgoing, canEdit }: { r: InstitutionRequest; otherId: number; kind: RelationKind; outgoing: boolean; canEdit: boolean }) {
-  const { byId } = React.useContext(RequestNavContext);
+  const { byId, open } = React.useContext(RequestNavContext);
   const fetcher = useFetcher<ActionResult>();
   const other = byId.get(otherId);
   if (!other || fetcher.state !== "idle") return null;
   const [fromId, toId] = outgoing ? [r.id, otherId] : [otherId, r.id];
   return (
     <span className="req-rel-item">
-      <Link className="req-rel-link" title={other.name} to={`/tracker/${otherId}`}>
-        {requestLabel(other)}
+      <Link
+        className="req-rel-link"
+        title={other.name}
+        to={`/tracker/${otherId}`}
+        onClick={(e) => {
+          // A plain click stays in the popup; cmd-click still opens the page.
+          if (!open || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+          e.preventDefault();
+          open(otherId);
+        }}
+      >
+        {/* The full name: the short one is cut down for grid cells and reads as a different thing here. */}
+        {other.name}
       </Link>
       {canEdit && (
         <button
@@ -706,14 +718,17 @@ export function RequestPanel({
   lenses,
   heading = "h2",
   foot,
+  onOpen,
 }: {
   r: InstitutionRequest;
   requests: RequestRef[];
   lenses: RequestLens[];
   heading?: "h1" | "h2";
   foot?: React.ReactNode;
+  /** Opens another request in the same popup (links between requests). */
+  onOpen?: (id: number) => void;
 }) {
-  const nav = useMemo<RequestNav>(() => ({ byId: new Map(requests.map((x) => [x.id, x])) }), [requests]);
+  const nav = useMemo<RequestNav>(() => ({ byId: new Map(requests.map((x) => [x.id, x])), open: onOpen }), [requests, onOpen]);
   return (
     <RequestNavContext.Provider value={nav}>
       <RequestBody r={r} uid={`grid-${r.id}`} lenses={lenses} canEdit={false} allSites={[]} heading={heading} foot={foot} />

@@ -1,4 +1,4 @@
-import { Fragment, useState, type CSSProperties } from "react";
+import { Fragment, useEffect, useState, type CSSProperties } from "react";
 import { Link, useFetcher, useSearchParams } from "react-router";
 import {
   ROWS,
@@ -15,6 +15,12 @@ import {
   type TabId,
 } from "../lib/constants";
 import { RESOURCE_FIELDS } from "../lib/research-fields";
+import { STAGES, type Stage } from "../lib/requests";
+import { RequestPanel } from "./Tracker";
+import { StageMark } from "./StageMark";
+import type { loader as requestLoader } from "../routes/request";
+
+type RequestPageData = Awaited<ReturnType<typeof requestLoader>>;
 
 interface GridProps {
   tabId: TabId;
@@ -30,33 +36,43 @@ interface GridProps {
   featured?: Record<string, number> | null;
   // Admins can change a cell's featured request.
   canEdit?: boolean;
+  // AGI grid only: how many tracker requests are at each stage.
+  progress?: Record<Stage, number> | null;
 }
 
-// Each cell spells out one request homed there (its "featured" one: an
-// admin's pick, else its first home request) and counts the rest in a quiet
-// "+N". A cell with no home request spells out no name, only its count, so
-// no request ever shows in two cells. The name links to its request's page
-// (/tracker/<id>), as does the whole cell when it holds only that request;
-// a cell with several opens, from anywhere but the name, a small picker of
-// them all (featured first, then home ones, then those that also belong
-// here), each row a link to its request's page. Admins can
-// pick which one the cell spells out from there, which also
+// Each cell names one request homed there as an example (its "featured" one:
+// an admin's pick, else its first home request) and counts the rest under it
+// ("+3 others"). A cell with no home request borrows its example from another
+// cell, so that name shows in both. The whole cell is one button that opens
+// a small menu, headed by the cell's name, of all its requests (featured
+// first, then home ones, then those that also belong here), even when there
+// is only one. Picking a request opens it in the grid's popup.
+// Admins can tick which request the cell names from the menu, which also
 // makes the cell that request's home, and see which requests no cell names.
 
-type PopoverEl = HTMLElement & { hidePopover?: () => void };
+type PopoverEl = HTMLElement & { hidePopover?: () => void; showPopover?: () => void };
 
+const CELL_MODAL_ID = "grid-cell-modal";
 const requestHref = (id: number) => `/tracker/${id}`;
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 function CellRequestPicker({
   cellKey,
+  where,
+  menuTitle,
   requests,
   featuredId,
   canEdit,
+  onPick,
 }: {
   cellKey: string;
+  where: string;
+  /** The menu's first line, e.g. "Institutions for rights at national level:". */
+  menuTitle: string;
   requests: GridRequest[];
   featuredId: number | undefined;
   canEdit: boolean;
+  onPick: (r: GridRequest) => void;
 }) {
   const fetcher = useFetcher();
   // Show an admin's pick straight away, before the loader reruns.
@@ -64,6 +80,7 @@ function CellRequestPicker({
   const currentId = pending ? Number(pending) : featuredId;
   const featured = requests.find((r) => r.id === currentId);
   const more = requests.length - (featured ? 1 : 0);
+  const name = featured ? featured.shortName || featured.name : "";
   const id = `grid-pick-${cellKey}`;
   // One flat list: the featured request, then the cell's home ones, then the rest.
   const ordered = [
@@ -71,81 +88,142 @@ function CellRequestPicker({
     ...requests.filter((r) => r !== featured && r.home),
     ...requests.filter((r) => r !== featured && !r.home),
   ];
-  // Admins can tick any request to spell it out here, which also makes this cell its home.
+  // Admins can tick any request to name it here, which also makes this cell its home.
   const showChecks = canEdit && (requests.length >= 2 || !featured);
-  // Following a picker row closes the picker (a cmd-click leaves the page here).
   const close = () => (document.getElementById(id) as PopoverEl | null)?.hidePopover?.();
-  const row = (r: GridRequest) => (
-    <div key={r.id} className="grid-pick-row">
-      {showChecks && (
-        <input
-          type="checkbox"
-          className="grid-pick-check"
-          aria-label="Show this name in the grid"
-          title="Show this name in the grid"
-          checked={r.id === featured?.id}
-          onChange={() => {
-            if (r.id !== featured?.id)
-              fetcher.submit({ intent: "set-featured", cellKey, requestId: String(r.id) }, { method: "post", action: "/tracker" });
-          }}
-          onClick={(e) => e.stopPropagation()}
-        />
-      )}
-      <Link to={requestHref(r.id)} className="grid-also-item" title={r.name} onClick={close}>
-        {r.shortName || r.name}
-        {canEdit && !r.shown && r.id !== featured?.id && <span className="grid-pick-unshown"> not shown in grid</span>}
-      </Link>
-    </div>
-  );
-  const label = !featured
-    ? `${more} ${more === 1 ? "request" : "requests"} named elsewhere: choose one`
-    : more
-      ? `${featured.shortName || featured.name} and ${more} more ${more === 1 ? "request" : "requests"}: choose one`
-      : undefined;
-  // A cell holding only its featured request is one link to that request's page.
-  if (featured && !more) {
-    return (
-      <Link
-        to={requestHref(featured.id)}
-        className="grid-req-trigger cell-required-label"
-        title={featured.name}
-      >
-        <span className="grid-req-name">
-          {featured.shortName || featured.name}
-        </span>
-      </Link>
-    );
-  }
-  return (
+  const label = featured
+    ? `${where}: ${name}${more ? ` and ${plural(more, "other", "others")}` : ""}`
+    : `${where}: ${plural(more, "institution", "institutions")}`;
+  const body = (
     <>
       {featured && (
-        // The name links to its page and sits above the cell-wide picker button.
-        <Link
-          to={requestHref(featured.id)}
-          className="grid-req-name grid-req-name-link"
-          title={featured.name}
-        >
-          {featured.shortName || featured.name}
-        </Link>
+        <span className="grid-req-name" title={featured.name}>
+          {name}
+        </span>
       )}
+      {more > 0 && (
+        <span className={featured ? "grid-req-more" : "grid-req-more grid-req-more-solo"}>
+          {featured ? `+${plural(more, "other", "others")}` : plural(more, "institution", "institutions")}
+        </span>
+      )}
+    </>
+  );
+  return (
+    <>
       <button
         type="button"
-        className={featured ? "grid-req-trigger grid-req-overlay" : "grid-req-trigger cell-required-label"}
+        className="grid-req-trigger cell-required-label"
         aria-label={label}
         popoverTarget={id}
         style={{ anchorName: `--${id}` } as CSSProperties}
       >
-        <span className={featured ? "grid-req-more" : "grid-req-more grid-req-more-solo"}>+{more}</span>
+        {body}
       </button>
-      {more > 0 && (
-        <div id={id} popover="auto" className="req-menu grid-also-menu grid-pick-menu" style={{ positionAnchor: `--${id}` } as CSSProperties}>
-          <div className="grid-pick-intro">
-            Learn more about:
+      <div id={id} popover="auto" className="req-menu grid-also-menu grid-pick-menu" style={{ positionAnchor: `--${id}` } as CSSProperties}>
+        <div className="grid-pick-intro">{menuTitle}</div>
+        {ordered.map((r) => (
+          <div key={r.id} className="grid-pick-row">
+            {showChecks && (
+              <input
+                type="checkbox"
+                className="grid-pick-check"
+                aria-label="Show this name in the grid"
+                title="Show this name in the grid"
+                checked={r.id === featured?.id}
+                onChange={() => {
+                  if (r.id !== featured?.id)
+                    fetcher.submit({ intent: "set-featured", cellKey, requestId: String(r.id) }, { method: "post", action: "/tracker" });
+                }}
+              />
+            )}
+            {/* A plain click opens it in the popup; cmd-click opens its page. */}
+            <Link
+              to={requestHref(r.id)}
+              className="grid-also-item"
+              title={r.name}
+              onClick={(e) => {
+                close();
+                if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+                e.preventDefault();
+                onPick(r);
+              }}
+            >
+              {r.shortName || r.name}
+              {canEdit && !r.shown && r.id !== featured?.id && <span className="grid-pick-unshown"> not shown in grid</span>}
+            </Link>
           </div>
-          {ordered.map(row)}
-        </div>
-      )}
+        ))}
+      </div>
     </>
+  );
+}
+
+// The grid's one popup: the request picked from a cell, read-only.
+function CellModal({ request }: { request: GridRequest | null }) {
+  const detail = useFetcher<RequestPageData>();
+  const openId = request?.id ?? null;
+  useEffect(() => {
+    if (openId != null) detail.load(requestHref(openId));
+  }, [openId]); // eslint-disable-line react-hooks/exhaustive-deps
+  const close = () => (document.getElementById(CELL_MODAL_ID) as PopoverEl | null)?.hidePopover?.();
+  const loaded = detail.data && detail.data.request.id === openId ? detail.data : null;
+  const trackerLink = request && (
+    <Link className="grid-cell-tracker" to={`/tracker#request-${request.id}`} onClick={close}>
+      Show in tracker →
+    </Link>
+  );
+  return (
+    <div id={CELL_MODAL_ID} popover="auto" className="req-popover req-modal grid-cell-modal">
+      <button
+        type="button"
+        className="req-popover-close req-modal-close"
+        popoverTarget={CELL_MODAL_ID}
+        popoverTargetAction="hide"
+        aria-label="Close"
+      >
+        ×
+      </button>
+      {request &&
+        (loaded ? (
+          <RequestPanel r={loaded.request} requests={loaded.requests} lenses={loaded.lenses} foot={trackerLink} />
+        ) : (
+          <>
+            <h2 className="req-modal-title">{request.name}</h2>
+            <div className="req-modal-meta">
+              <StageMark stage={request.stage} />
+            </div>
+            <p className="req-empty" aria-live="polite">
+              Loading…
+            </p>
+            <div className="req-modal-foot">
+              <span />
+              {trackerLink}
+            </div>
+          </>
+        ))}
+    </div>
+  );
+}
+
+// How far along the tracker's requests are: the tracker's own summary of
+// stages (dot, name, count; every stage, empty ones faint) beside "Show
+// tracker". Where the header is too narrow for the stages on one line, only
+// "Show tracker" shows. The whole strip links to the tracker.
+function TrackerProgress({ progress }: { progress: Record<Stage, number> }) {
+  if (!STAGES.some((s) => progress[s] > 0)) return null;
+  return (
+    <Link to="/tracker" className="grid-progress" prefetch="intent">
+      <span className="grid-progress-stages">
+        {STAGES.map((s) => (
+          <span key={s} className={progress[s] ? undefined : "req-stage-none"}>
+            <StageMark stage={s} count={progress[s]} />
+          </span>
+        ))}
+      </span>
+      <span className="grid-progress-cta">
+        Show tracker <span aria-hidden="true">→</span>
+      </span>
+    </Link>
   );
 }
 
@@ -253,7 +331,13 @@ function HumanTimeline({
   );
 }
 
-export function Grid({ tabId, cells, humanInstitutions, cellFields = {}, cellRequests, featured, canEdit = false }: GridProps) {
+export function Grid({ tabId, cells, humanInstitutions, cellFields = {}, cellRequests, featured, canEdit = false, progress }: GridProps) {
+  // The request the popup is showing.
+  const [openRequest, setOpenRequest] = useState<GridRequest | null>(null);
+  const showRequest = (r: GridRequest) => {
+    setOpenRequest(r);
+    (document.getElementById(CELL_MODAL_ID) as PopoverEl | null)?.showPopover?.();
+  };
   const [searchParams, setSearchParams] = useSearchParams();
   const focusedRow = searchParams.get("row");
   const showFields = tabId === "agi" && Object.keys(cellFields).length > 0;
@@ -342,6 +426,7 @@ export function Grid({ tabId, cells, humanInstitutions, cellFields = {}, cellReq
               <span className="human-history-chevron" aria-hidden="true" />
             </button>
           )}
+          {requestsView && progress && <TrackerProgress progress={progress} />}
         </div>
       </header>
       {tabId === "human" &&
@@ -426,7 +511,7 @@ export function Grid({ tabId, cells, humanInstitutions, cellFields = {}, cellReq
                         </td>
                       );
                     }
-                    // No link to the cell page: the cell points into the tracker below instead.
+                    // No link to the cell page: the whole cell opens its menu or popup.
                     const reqClasses = ["grid-req-cell"];
                     const m = fieldClass(key);
                     if (m) reqClasses.push(m);
@@ -435,9 +520,12 @@ export function Grid({ tabId, cells, humanInstitutions, cellFields = {}, cellReq
                         <div className="cell-content">
                           <CellRequestPicker
                             cellKey={key}
+                            where={`${row.name} × ${col.name}`}
+                            menuTitle={`Institutions for ${col.name.toLowerCase()} at ${row.name.toLowerCase()} level:`}
                             requests={requests}
                             featuredId={featured?.[key]}
                             canEdit={canEdit}
+                            onPick={showRequest}
                           />
                         </div>
                       </td>
@@ -554,6 +642,9 @@ export function Grid({ tabId, cells, humanInstitutions, cellFields = {}, cellReq
           </tbody>
         </table>
       </div>
+      {requestsView && (
+        <CellModal request={openRequest} />
+      )}
       <footer className="grid-page-footer">
         <Link to="/theory-of-change">What is this?</Link>
         {SHOW_COMMUNITY_LINKS && (

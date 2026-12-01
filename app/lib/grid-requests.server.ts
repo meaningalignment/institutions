@@ -70,7 +70,8 @@ export async function setGridFeatured(cellKey: string, requestId: number) {
 }
 
 // Cell key ("{row}-{col}") → its requests (home ones first), and the one each
-// cell spells out (its "featured" request). Null when the database can't be
+// cell names as its example (its "featured" request): one of its home
+// requests, or, for a cell with none, one borrowed from another cell. Null when the database can't be
 // reached, so the grid falls back to topics. Pass the requests when the
 // caller already has them.
 export async function getGridRequests(requests?: InstitutionRequest[]): Promise<{
@@ -188,6 +189,18 @@ export async function getGridRequests(requests?: InstitutionRequest[]): Promise<
     homeOf.set(id, k);
     featuredOf.set(k, id);
   }
+  // 5. A cell still without a name borrows one as its example: its
+  //    highest-priority request, preferring one no other such cell has
+  //    borrowed. That request keeps its home, so its name shows in both cells.
+  const lent = new Set<number>();
+  for (const key of allCells) {
+    if (featuredOf.has(key)) continue;
+    const here = all.filter((r) => cellsOf(r).includes(key)).sort(byPriority);
+    const pick = here.find((r) => !lent.has(r.id)) ?? here[0];
+    if (!pick) continue;
+    lent.add(pick.id);
+    featuredOf.set(key, pick.id);
+  }
   // Numbers run in reading order of home cells, highest priority first within a cell.
   const ordered = [...all].sort(
     (a, b) => cellOrder(homeOf.get(a.id)!) - cellOrder(homeOf.get(b.id)!) || byPriority(a, b)
@@ -210,16 +223,7 @@ export async function getGridRequests(requests?: InstitutionRequest[]): Promise<
   });
   // In a cell: its own (home) requests by number, then references from elsewhere by number.
   for (const list of Object.values(cells)) list.sort((a, b) => Number(b.home) - Number(a.home) || a.num - b.num);
-  // Cells left without a home request spell out no name, just a count.
   const featured: Record<string, number> = Object.fromEntries(featuredOf);
-  if (process.env.NODE_ENV !== "production") {
-    const seenIn = new Map<number, string>();
-    for (const [key, id] of featuredOf) {
-      const other = seenIn.get(id);
-      if (other) console.warn(`grid: request ${id} is shown in two cells (${other}, ${key})`);
-      seenIn.set(id, key);
-    }
-  }
   // A request whose name no cell spells out has been squeezed out of the grid.
   const shownIds = new Set(Object.values(featured));
   for (const list of Object.values(cells)) for (const r of list) r.shown = shownIds.has(r.id);

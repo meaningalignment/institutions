@@ -378,17 +378,21 @@ function SiteCard({ site, canEdit }: { site: RequestSite; canEdit: boolean }) {
         <span className="req-site-name">
           {canEdit ? <InlineText intent="update-site" id={site.id} field="name" value={site.name} placeholder="Site name" /> : site.name}
         </span>
+        {/* What the card is, and how far this site has got with it. */}
         {canEdit ? (
-          <InlineSelect
-            intent="update-site"
-            id={site.id}
-            field="status"
-            value={site.status}
-            options={statusOptions}
-            className={`req-status-${site.status}`}
-          />
+          <span className="req-site-kind">
+            Pilot site ·{" "}
+            <InlineSelect
+              intent="update-site"
+              id={site.id}
+              field="status"
+              value={site.status}
+              options={statusOptions}
+              className={`req-status-${site.status}`}
+            />
+          </span>
         ) : (
-          <span className={`req-status req-status-${site.status}`}>{STATUS_LABEL[site.status]}</span>
+          <span className={`req-status req-status-${site.status}`}>Pilot site · {STATUS_LABEL[site.status]}</span>
         )}
       </div>
       {fields.length > 0 && (
@@ -418,15 +422,7 @@ function SiteCard({ site, canEdit }: { site: RequestSite; canEdit: boolean }) {
 
 // Kinds of organizations that might want this, hidden behind a discreet link.
 function SiteHints({ hints, r, canEdit }: { hints: string[]; r: InstitutionRequest; canEdit: boolean }) {
-  const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(false);
-  if (!open) {
-    return (
-      <button type="button" className="req-more-sites" onClick={() => setOpen(true)}>
-        Looking for more pilot sites?
-      </button>
-    );
-  }
   return (
     <div className="req-hints-box">
       <h3 className="req-modal-heading">Who else might want this</h3>
@@ -702,6 +698,29 @@ export function RequestDetail({
   );
 }
 
+// A request inside the grid's cell popup: the same content, read-only (admins
+// edit on the request's page), with the popup supplying its own way back.
+export function RequestPanel({
+  r,
+  requests,
+  lenses,
+  heading = "h2",
+  foot,
+}: {
+  r: InstitutionRequest;
+  requests: RequestRef[];
+  lenses: RequestLens[];
+  heading?: "h1" | "h2";
+  foot?: React.ReactNode;
+}) {
+  const nav = useMemo<RequestNav>(() => ({ byId: new Map(requests.map((x) => [x.id, x])) }), [requests]);
+  return (
+    <RequestNavContext.Provider value={nav}>
+      <RequestBody r={r} uid={`grid-${r.id}`} lenses={lenses} canEdit={false} allSites={[]} heading={heading} foot={foot} />
+    </RequestNavContext.Provider>
+  );
+}
+
 // Title, stage, description, links to other requests, links, and the sites
 // with their details. Admins see the same by default, plus an Edit button that
 // shows every field and control (short name, the Details block, site picker,
@@ -714,6 +733,7 @@ function RequestBody({
   allSites,
   heading: Heading = "h2",
   inModal,
+  foot,
 }: {
   r: InstitutionRequest;
   uid: string;
@@ -723,12 +743,16 @@ function RequestBody({
   heading?: "h1" | "h2";
   /** The id of the modal (popover) this body sits in, if any. */
   inModal?: string;
+  /** Ends the footer row, opposite the site-hints link (the grid popup's "Show in tracker"). */
+  foot?: React.ReactNode;
 }) {
   const [editing, setEditing] = useState(false);
   const canEdit = isAdmin && editing;
   const stage = requestStage(r.links, r.sites);
   const hints = r.siteHints.split(/\n+/).filter((line) => line.trim());
-  const links = LINK_KINDS.flatMap((k) => r.links.filter((l) => l.kind === k));
+  // The site hints open from a link in the footer, beside `foot`.
+  const [hintsOpen, setHintsOpen] = useState(false);
+  const hasHints = (canEdit || r.sites.length > 0) && (hints.length > 0 || canEdit);
   return (
     <>
       <Heading className="req-modal-title">
@@ -766,35 +790,49 @@ function RequestBody({
       {canEdit && <RequestDetailsEditor r={r} uid={uid} lenses={lenses} inModal={inModal} />}
       <RequestRelationsBlock r={r} canEdit={canEdit} />
 
-      {!canEdit && links.length > 0 && (
-        <section className="req-modal-section">
-          <h3 className="req-modal-heading">Links</h3>
-          <ul className="req-modal-links">
-            {links.map((l, i) => (
-              <li key={i}>
-                <span className="req-modal-link-kind">{LINK_KIND_LABEL[l.kind]}</span>
-                <a href={l.url} target="_blank" rel="noopener noreferrer">
-                  {l.title} <span aria-hidden="true">↗</span>
-                </a>
-              </li>
-            ))}
-          </ul>
-        </section>
+      {/* Links, in the same label-and-items rows as the links between requests: each kind named once. */}
+      {!canEdit && r.links.length > 0 && (
+        <ul className="req-rel-groups req-link-groups">
+          {LINK_KINDS.filter((k) => r.links.some((l) => l.kind === k)).map((k) => (
+            <li key={k}>
+              <span className="req-modal-link-kind">{LINK_KIND_LABEL[k]}</span>
+              <span className="req-rel-items">
+                {r.links
+                  .filter((l) => l.kind === k)
+                  .map((l, i) => (
+                    <a key={i} className="req-rel-link" href={l.url} target="_blank" rel="noopener noreferrer">
+                      {l.title} <span aria-hidden="true">↗</span>
+                    </a>
+                  ))}
+              </span>
+            </li>
+          ))}
+        </ul>
       )}
 
       {(canEdit || r.sites.length > 0) && (
       <section className="req-modal-section">
-        <h3 className="req-modal-heading">
-          Pilot sites <span className="req-modal-heading-note">real places that could adopt it</span>
-        </h3>
+        {canEdit && <h3 className="req-modal-heading">Pilot sites</h3>}
         {r.sites.length ? (
           r.sites.map((s) => <SiteCard key={s.id} site={s} canEdit={canEdit} />)
         ) : (
           <p className="req-empty">None yet.</p>
         )}
         {canEdit && <SitePicker requestId={r.id} taken={r.sites.map((s) => s.name)} allSites={allSites} />}
-        {(hints.length > 0 || canEdit) && <SiteHints hints={hints} r={r} canEdit={canEdit} />}
+        {hasHints && hintsOpen && <SiteHints hints={hints} r={r} canEdit={canEdit} />}
       </section>
+      )}
+      {((hasHints && !hintsOpen) || foot) && (
+        <div className="req-modal-foot">
+          {hasHints && !hintsOpen ? (
+            <button type="button" className="req-more-sites" onClick={() => setHintsOpen(true)}>
+              Looking for more pilot sites?
+            </button>
+          ) : (
+            <span />
+          )}
+          {foot}
+        </div>
       )}
     </>
   );

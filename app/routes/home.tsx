@@ -6,6 +6,7 @@ import { OG_IMAGE_META, SITE_NAME, SITE_ORIGIN, TAB_META, TABS } from "../lib/co
 import { getCellFieldMap } from "../lib/resources.server";
 import { getGridRequests } from "../lib/grid-requests.server";
 import { loadTracker } from "../lib/tracker.server";
+import { STAGES, requestStage, type Stage } from "../lib/requests";
 
 // No shared caching: the grid's cells are read live from the tracker, and
 // admins see the picker's featured-request checkboxes, so a CDN copy could
@@ -50,8 +51,15 @@ export async function loader({ request }: Route.LoaderArgs) {
     console.error("home: tracker unavailable", e);
   }
   const grid = tracker ? await getGridRequests(tracker.requests) : null;
+  // How many requests are at each stage, for the progress strip under the grid switch.
+  let progress: Record<Stage, number> | null = null;
+  if (tracker) {
+    progress = Object.fromEntries(STAGES.map((s) => [s, 0])) as Record<Stage, number>;
+    for (const r of tracker.requests) progress[requestStage(r.links, r.sites)] += 1;
+  }
   return {
     ...homeLoaderCache,
+    progress,
     cellRequests: grid?.cells ?? null,
     featured: grid?.featured ?? null,
     canEdit: tracker?.canEdit ?? false,
@@ -69,6 +77,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
         cellRequests={loaderData.cellRequests}
         featured={loaderData.featured}
         canEdit={loaderData.canEdit}
+        progress={loaderData.progress}
       />
     </div>
   );

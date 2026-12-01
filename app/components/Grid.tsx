@@ -67,7 +67,7 @@ function CellRequestPicker({
 }: {
   cellKey: string;
   where: string;
-  /** The menu's first line, e.g. "Institutions for rights at national level:". */
+  /** The menu's first line, e.g. "Proposed institutions for rights at national level:". */
   menuTitle: string;
   requests: GridRequest[];
   featuredId: number | undefined;
@@ -521,7 +521,7 @@ export function Grid({ tabId, cells, humanInstitutions, cellFields = {}, cellReq
                           <CellRequestPicker
                             cellKey={key}
                             where={`${row.name} × ${col.name}`}
-                            menuTitle={`Institutions for ${col.name.toLowerCase()} at ${row.name.toLowerCase()} level:`}
+                            menuTitle={`Proposed institutions for ${col.name.toLowerCase()} at ${row.name.toLowerCase()} level:`}
                             requests={requests}
                             featuredId={featured?.[key]}
                             canEdit={canEdit}

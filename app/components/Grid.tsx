@@ -44,7 +44,7 @@ interface GridProps {
 // an admin's pick, else its first home request) and counts the rest under it
 // ("+3 others"). A cell with no home request borrows its example from another
 // cell, so that name shows in both. The whole cell is one button that opens
-// a small menu, headed by the cell's name, of all its requests (featured
+// a small menu ("Proposed institutions:") of all its requests (featured
 // first, then home ones, then those that also belong here), even when there
 // is only one. Picking a request opens it in the grid's popup.
 // Admins can tick which request the cell names from the menu, which also
@@ -59,7 +59,6 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 function CellRequestPicker({
   cellKey,
   where,
-  menuTitle,
   requests,
   featuredId,
   canEdit,
@@ -67,8 +66,6 @@ function CellRequestPicker({
 }: {
   cellKey: string;
   where: string;
-  /** The menu's first line, e.g. "Proposed institutions for rights at national level:". */
-  menuTitle: string;
   requests: GridRequest[];
   featuredId: number | undefined;
   canEdit: boolean;
@@ -120,7 +117,7 @@ function CellRequestPicker({
         {body}
       </button>
       <div id={id} popover="auto" className="req-menu grid-also-menu grid-pick-menu" style={{ positionAnchor: `--${id}` } as CSSProperties}>
-        <div className="grid-pick-intro">{menuTitle}</div>
+        <div className="grid-pick-intro">Proposed institutions:</div>
         {ordered.map((r) => (
           <div key={r.id} className="grid-pick-row">
             {showChecks && (
@@ -539,7 +536,6 @@ export function Grid({ tabId, cells, humanInstitutions, cellFields = {}, cellReq
                           <CellRequestPicker
                             cellKey={key}
                             where={`${row.name} × ${col.name}`}
-                            menuTitle={`Proposed institutions for ${col.name.toLowerCase()} at ${row.name.toLowerCase()} level:`}
                             requests={requests}
                             featuredId={featured?.[key]}
                             canEdit={canEdit}
